@@ -80,11 +80,12 @@ async def async_handle_scene_service(hass: HomeAssistant, call: ServiceCall) -> 
                       "cached": bool(imported.presets and not imported.errors)}
         else:
             raise HomeAssistantError("Unknown scene action")
-    except (ValueError, KeyError, OSError) as exc:
+    except (ValueError, KeyError, OSError, RuntimeError) as exc:
         raise HomeAssistantError("Scene operation failed: " + str(exc)) from exc
 
     # Notify listeners without changing availability, DPS or poll scheduling.
-    coordinator.async_update_listeners()
+    if not coordinator._stopping:
+        coordinator.async_update_listeners()
     return result
 
 
