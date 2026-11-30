@@ -17,7 +17,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, DPS_COUNTDOWN_PREFIX
 from .coordinator import CoordinatorDeviceData, LedvanceTuyaCoordinator, build_device_info
-from .local_control import async_send_command
 from .schema_parser import get_integer_range
 
 _LOGGER = logging.getLogger(__name__)
@@ -108,11 +107,4 @@ class LedvanceTuyaCountdown(CoordinatorEntity[LedvanceTuyaCoordinator], NumberEn
         if self._dps is None:
             return
         dps = {self._dps: int(value)}
-        await async_send_command(
-            self.hass,
-            self.coordinator.api,
-            self._device_data,
-            dps,
-        )
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)

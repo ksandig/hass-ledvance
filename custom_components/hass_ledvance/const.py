@@ -7,9 +7,26 @@ PLATFORMS = ["binary_sensor", "light", "number", "sensor", "switch"]
 CONF_EMAIL = "email"
 CONF_PASSWORD = "password"
 CONF_REGION = "region"
+CONF_CONNECTION_MODE = "connection_mode"
+MODE_HYBRID = "hybrid"
+MODE_LAN_ONLY = "lan_only"
+MODE_CLOUD_ONLY = "cloud_only"
+CONNECTION_MODES = (MODE_HYBRID, MODE_LAN_ONLY, MODE_CLOUD_ONLY)
 
 # Coordinator / polling
-DEFAULT_SCAN_INTERVAL = 30  # seconds
+DEFAULT_SCAN_INTERVAL = 30  # seconds (legacy)
+CONF_CLOUD_POLL_INTERVAL = "cloud_poll_interval"
+CLOUD_POLL_INTERVALS = (1, 2, 5, 10, 15)
+DEFAULT_CLOUD_POLL_INTERVAL = 5
+
+def normalize_cloud_poll_interval(value: object) -> int:
+    """Accept only supported integer intervals (including stored selector strings)."""
+    if type(value) is int and value in CLOUD_POLL_INTERVALS:
+        return value
+    if isinstance(value, str) and value in {str(n) for n in CLOUD_POLL_INTERVALS}:
+        return int(value)
+    return DEFAULT_CLOUD_POLL_INTERVAL
+
 LAN_SCAN_INTERVAL = 300     # rescan LAN every 5 minutes
 
 # Ledvance app credentials (reverse-engineered from mobile app)

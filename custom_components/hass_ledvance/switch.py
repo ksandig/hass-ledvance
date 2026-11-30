@@ -19,7 +19,6 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import DOMAIN, DPS_CHILD_LOCK
 from .coordinator import CoordinatorDeviceData, LedvanceTuyaCoordinator, build_device_info
-from .local_control import async_send_command
 from .schema_parser import get_socket_outlet_dps, has_hardware_master
 
 _LOGGER = logging.getLogger(__name__)
@@ -139,17 +138,13 @@ class LedvanceTuyaSwitch(_LedvanceDeviceMixin, SwitchEntity):
         if self._switch_dps is None:
             return
         dps = {self._switch_dps: True}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self._switch_dps is None:
             return
         dps = {self._switch_dps: False}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
 
 # ---------------------------------------------------------------------------
@@ -186,17 +181,13 @@ class LedvanceTuyaOutlet(_LedvanceDeviceMixin, SwitchEntity):
         if self._switch_dps is None:
             return
         dps = {self._switch_dps: True}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self._switch_dps is None:
             return
         dps = {self._switch_dps: False}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
 
 # ---------------------------------------------------------------------------
@@ -247,9 +238,7 @@ class LedvanceTuyaMasterSwitch(_LedvanceDeviceMixin, SwitchEntity):
             for code in self._outlet_dps_codes
             if code in dev.dps_map
         }
-        await async_send_command(self.hass, self.coordinator.api, dev, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
 
 # ---------------------------------------------------------------------------
@@ -284,14 +273,10 @@ class LedvanceTuyaChildLock(_LedvanceDeviceMixin, SwitchEntity):
         if self._lock_dps is None:
             return
         dps = {self._lock_dps: True}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         if self._lock_dps is None:
             return
         dps = {self._lock_dps: False}
-        await async_send_command(self.hass, self.coordinator.api, self._device_data, dps)
-        self.coordinator.async_optimistic_update(self._device_id, dps)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_execute_command(self._device_id, dps)

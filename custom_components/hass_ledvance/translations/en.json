@@ -19,5 +19,46 @@
     "abort": {
       "already_configured": "This account is already configured."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Operating mode",
+        "description": "LAN-only requires initialized device metadata. Saving reloads the integration.",
+        "data": {
+          "connection_mode": "Operating mode"
+        }
+      },
+      "cloud_polling": {
+        "title": "Cloud status interval",
+        "description": "Shorter intervals detect external changes faster but increase API traffic. Rate limits automatically increase the polling interval.",
+        "data": {
+          "cloud_poll_interval": "Cloud status interval"
+        }
+      }
+    },
+    "error": {
+      "invalid_mode": "Invalid operating mode.",
+      "lan_cache_missing": "Local device metadata is missing or could not be saved. Use Hybrid first.",
+      "invalid_poll_interval": "Invalid status interval."
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "hybrid": "Hybrid (LAN preferred)",
+        "lan_only": "LAN only",
+        "cloud_only": "Cloud only"
+      }
+    },
+    "cloud_poll_interval": {
+      "options": {
+        "1": "1 second",
+        "2": "2 seconds",
+        "5": "5 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds"
+      }
+    }
   }
 }

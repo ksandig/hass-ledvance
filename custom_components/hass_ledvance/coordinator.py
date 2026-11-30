@@ -4,21 +4,26 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from dataclasses import dataclass, field, replace
-from datetime import timedelta
+import threading
+from dataclasses import asdict, dataclass, field, replace
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
+from collections.abc import Callable
+from homeassistant.helpers.storage import Store
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .api import DeviceInfo, TuyaAPI
+from .api import DeviceInfo as CloudDeviceInfo, TuyaAPI
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
 from homeassistant.helpers.entity import DeviceInfo
 
-from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, LAN_SCAN_INTERVAL
+from .const import DOMAIN, LAN_SCAN_INTERVAL, MODE_HYBRID, MODE_LAN_ONLY, MODE_CLOUD_ONLY, CONNECTION_MODES, normalize_cloud_poll_interval
 from .exceptions import CannotConnect, InvalidAuthentication, TooManyRequests
 from .schema_parser import detect_device_type, get_dps_map
 
 _LOGGER = logging.getLogger(__name__)
+_CLOUD_INTERVAL = 300
+_LAN_STATE_MAX_AGE = 20.0  # seconds; four nominal LAN polling intervals
 
 
 @dataclass
@@ -41,6 +46,48 @@ class CoordinatorDeviceData:
     version: str | None = None  # Tuya protocol version (e.g. "3.3") — used by tinytuya
     fw_version: str | None = None  # firmware/base version (e.g. "40") — shown in device panel
     room_name: str = ""  # Tuya room name; empty if unassigned
+    lan_reachable: bool = False
+    dps_seen: dict[str, float] = field(default_factory=dict)  # runtime only
+
+
+def _merge_lan_state(dev: CoordinatorDeviceData, observed: dict | None,
+                     now: float) -> CoordinatorDeviceData:
+    """Merge only observed values; never refresh timestamps for absent DPS."""
+    if not observed:
+        return replace(dev, lan_reachable=False, is_online=False, dps_seen={})
+    patch = {str(k): v for k, v in observed.items() if v is not None}
+    merged = {**dev.dps, **patch}
+    seen = {**dev.dps_seen, **{k: now for k in patch}}
+    mapping = dev.dps_map
+    required: set[str] = set()
+    if dev.device_type == "light":
+        switch = mapping.get("switch_led") or next(
+            (v for k, v in mapping.items() if k.startswith("switch")), None)
+        if switch:
+            required.add(str(switch))
+        mode = mapping.get("work_mode")
+        if mode and (not switch or merged.get(str(switch)) is True):
+            required.add(str(mode))
+            active = merged.get(str(mode))
+            if not isinstance(active, str):
+                active = ""
+            codes = {
+                "white": ("bright_value", "bright_value_v2", "temp_value", "temp_value_v2"),
+                "colour": ("colour_data", "colour_data_v2"),
+                "scene": ("scene_data", "scene_data_v2"),
+            }.get(active, ())
+            required.update(str(mapping[c]) for c in codes if c in mapping)
+    elif dev.device_type in ("switch", "socket_strip"):
+        required.update(str(v) for k, v in mapping.items()
+                        if k == "switch" or k.startswith("switch_"))
+    # Unknown schemas: any fresh observed DP suffices; no device-specific IDs.
+    stale = {k for k in required if k not in seen or now - seen[k] > _LAN_STATE_MAX_AGE}
+    if dev.device_type == "light" and switch and type(merged.get(str(switch))) is not bool:
+        stale.add(str(switch))
+    online = not stale and bool(patch)
+    if stale:
+        _LOGGER.debug("LAN state incomplete/stale for %s: DPS %s", dev.device_id, sorted(stale))
+    return replace(dev, dps=merged, dps_seen=seen, lan_reachable=True, is_online=online)
 
 
 # Type alias for the coordinator data dict
@@ -70,56 +117,498 @@ def build_device_info(dev: CoordinatorDeviceData) -> DeviceInfo:
 class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
     """Polls device states — LAN-first with cloud fallback — and scans for local IPs."""
 
-    def __init__(self, hass: HomeAssistant, api: TuyaAPI) -> None:
+    def __init__(self, hass: HomeAssistant, api: TuyaAPI, entry_id: str,
+                 *, mode: str = MODE_HYBRID, cloud_poll_interval: object = None) -> None:
         super().__init__(
             hass,
             _LOGGER,
             name="Ledvance/Tuya",
-            update_interval=timedelta(seconds=DEFAULT_SCAN_INTERVAL),
+            update_interval=None,
         )
+        if mode not in CONNECTION_MODES:
+            raise ValueError("Unsupported connection mode")
+        self.mode = mode
+        self.cloud_poll_interval = normalize_cloud_poll_interval(cloud_poll_interval)
+        self._cloud_effective_interval = self.cloud_poll_interval
+        self._cloud_rate_limit_seen = api.rate_limit_events
+        self._cloud_clean_cycles = 0
+        self._stopping = False
+        self._cloud_io_lock = asyncio.Lock()
+        self._last_cloud_inventory = 0.0
+        self._cloud_confirmation_tasks: set[asyncio.Task] = set()
+        self._lan_scan_task: asyncio.Task | None = None
+        self._scan_wakeup = asyncio.Event()
+        self._cache_write_lock = asyncio.Lock()
         self.api = api
         self._lan_cache: dict[str, dict] = {}   # device_id → {ip, version}
         self._last_lan_scan: float = 0.0
         self._lan_monitor_task: asyncio.Task | None = None
+        self._cloud_unavailable = False
+        self._poll_locks: dict[str, threading.Lock] = {}
+        self._poll_locks_guard = threading.Lock()
+        self._command_locks: dict[str, asyncio.Lock] = {}
+        self._command_revision: dict[str, int] = {}
+        self._commands_pending: set[str] = set()
+        self._cloud_wakeup = asyncio.Event()
+        self._startup_pending = True
+        self._startup_sync_task: asyncio.Task | None = None
+        self._store = Store(hass, 1, f"{DOMAIN}.{entry_id}.devices", private=True)
+        self._saved_devices: DevicesData = {}
+        self._saved_payload: dict | None = None
+
+    async def async_load_device_cache(self) -> None:
+        """Restore metadata, never assume cached availability."""
+        try:
+            payload = await self._store.async_load()
+            if not isinstance(payload, dict):
+                return
+            for key, raw in payload.get("devices", {}).items():
+                try:
+                    dev = CoordinatorDeviceData(**raw)
+                    if dev.device_id == key:
+                        self._saved_devices[key] = replace(dev, dps={}, is_online=False, lan_reachable=False, dps_seen={})
+                except (TypeError, ValueError):
+                    _LOGGER.warning("Ignoring invalid cached device %s", key)
+            self._saved_payload = payload
+            _LOGGER.info("Loaded %d cached devices", len(self._saved_devices))
+        except Exception as exc:
+            _LOGGER.warning("Cannot load device cache: %s", type(exc).__name__)
+
+    async def async_prepare_lan_only(self) -> bool:
+        """Ensure the metadata survives a mode change."""
+        devices = self.data or {}
+        if not devices or any(not dev.local_key or not dev.schema for dev in devices.values()):
+            return False
+        return await self._async_save_device_cache(devices)
+
+    async def _async_save_device_cache(self, devices: DevicesData) -> bool:
+        async with self._cache_write_lock:
+            return await self._async_write_device_cache(devices)
+
+    async def _async_write_device_cache(self, devices: DevicesData) -> bool:
+        # Store metadata only; do not write changing DPS on every poll.
+        payload = {"devices": {key: {k: v for k, v in asdict(replace(dev, dps={}, is_online=False)).items()
+                                     if k not in {"lan_reachable", "dps_seen"}}
+                               for key, dev in devices.items()}}
+        if payload == self._saved_payload:
+            return True
+        try:
+            await self._store.async_save(payload)
+        except Exception as exc:
+            _LOGGER.warning("Cannot save device cache: %s", type(exc).__name__)
+            return False
+        else:
+            self._saved_payload = payload
+            _LOGGER.debug("Saved %d cached devices", len(devices))
+            return True
 
     # ------------------------------------------------------------------
 
     async def _async_update_data(self) -> DevicesData:
         """Fetch device states — LAN-first with cloud fallback — and keep LAN cache fresh."""
-        # Refresh LAN scan when due (always on first call when cache is empty,
-        # then every LAN_SCAN_INTERVAL seconds).  Running it BEFORE the device
-        # fetch means local DPS polling is available from the very first update.
-        now = time.monotonic()
-        if not self._lan_cache or now - self._last_lan_scan >= LAN_SCAN_INTERVAL:
-            try:
-                scan_result = await self.hass.async_add_executor_job(self._scan_lan)
-                self._lan_cache = scan_result
-                self._last_lan_scan = now
-                _LOGGER.debug("LAN scan found %d devices", len(scan_result))
-            except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning("LAN scan failed (non-fatal): %s", exc)
+        if self._stopping:
+            return self.data or self._saved_devices
+        if self.mode == MODE_CLOUD_ONLY:
+            return await self._async_cloud_only_update()
+        if self.mode == MODE_LAN_ONLY:
+            if self._startup_pending:
+                self._startup_pending = False
+                if not self._saved_devices:
+                    raise UpdateFailed("LAN-only requires initialized device metadata; select Hybrid first")
+                _LOGGER.info("LAN-only mode: automatic cloud communication disabled")
+                self._startup_sync_task = self.hass.async_create_background_task(
+                    self._async_startup_sync(), "ledvance_startup_sync")
+                return {key: replace(dev, dps={}, is_online=False, lan_reachable=False, dps_seen={})
+                        for key, dev in self._saved_devices.items()}
+            return self.data or self._saved_devices
+        if self._startup_pending:
+            self._startup_pending = False
+            if self._saved_devices:
+                started = time.monotonic()
+                devices = {key: replace(dev, dps={}, is_online=False)
+                           for key, dev in self._saved_devices.items()}
+                _LOGGER.info("Cached metadata startup: %d devices in %.3f seconds",
+                             len(devices), time.monotonic() - started)
+                self._startup_sync_task = self.hass.async_create_background_task(
+                    self._async_startup_sync(), "ledvance_startup_sync"
+                )
+                return devices
+
+        revisions = dict(self._command_revision)
+        # First discovery needs LAN addresses before the initial inventory.
+        # Subsequent scans are owned by the independent LAN discovery task.
+        if not self._last_lan_scan and self._lan_scan_task is None:
+            await self._async_scan_lan()
 
         try:
             devices_data = await self.hass.async_add_executor_job(
                 self._fetch_all_devices
             )
-        except InvalidAuthentication as exc:
-            raise UpdateFailed(f"Authentication failed: {exc}") from exc
-        except TooManyRequests as exc:
-            raise UpdateFailed(f"Tuya API rate limited — will retry next poll: {exc}") from exc
-        except CannotConnect as exc:
-            raise UpdateFailed(f"Cannot connect to Tuya cloud: {exc}") from exc
+        except (CannotConnect, TooManyRequests, InvalidAuthentication) as exc:
+            known = self.data or self._saved_devices
+            if not known:
+                raise UpdateFailed(f"Cloud unavailable and no cached devices: {exc}") from exc
+            if not self._cloud_unavailable:
+                _LOGGER.warning("Cloud unavailable; using cached devices and LAN: %s", exc)
+            self._cloud_unavailable = True
+            devices_data = {key: replace(dev, is_online=False)
+                            for key, dev in known.items()}
+        else:
+            if self._cloud_unavailable:
+                _LOGGER.info("Cloud connection restored")
+            self._cloud_unavailable = False
+            # A partial cloud response must not erase known devices.
+            known = {**self._saved_devices, **(self.data or {})}
+            missing = {key: dev for key, dev in known.items() if key not in devices_data}
+            if missing:
+                devices_data.update(missing)
+            self._saved_devices = dict(devices_data)
+            await self._async_save_device_cache(devices_data)
 
-        # Start the per-device LAN monitor after the first successful fetch.
-        if self._lan_monitor_task is None or self._lan_monitor_task.done():
-            self._lan_monitor_task = self.hass.async_create_background_task(
-                self._lan_monitor_loop(),
-                "ledvance_lan_monitor",
+        # A refresh started before/during a command must not publish stale DPS.
+        for key, current in (self.data or {}).items():
+            if (current.lan_ip and current.local_key and current.version
+                or key in self._commands_pending
+                or revisions.get(key, 0) != self._command_revision.get(key, 0)):
+                if key in devices_data:
+                    devices_data[key] = replace(devices_data[key], dps=current.dps,
+                                                is_online=current.is_online,
+                                                lan_reachable=current.lan_reachable,
+                                                dps_seen=current.dps_seen)
+                else:
+                    devices_data[key] = current
+        self._start_lan_monitor()
+        self._start_lan_scan()
+        if self._startup_sync_task is None or self._startup_sync_task.done():
+            self._startup_sync_task = self.hass.async_create_background_task(
+                self._async_startup_sync(initial_delay=_CLOUD_INTERVAL), "ledvance_cloud_sync"
             )
-
         return devices_data
 
-    def async_optimistic_update(self, device_id: str, dps_patch: dict) -> None:
+    async def _async_cloud_only_update(self) -> DevicesData:
+        """Cloud state is authoritative; never schedule LAN work."""
+        if self._startup_pending:
+            self._startup_pending = False
+            _LOGGER.info("Cloud-only mode: LAN communication disabled; status interval %ds", self.cloud_poll_interval)
+            if self._saved_devices:
+                self._startup_sync_task = self.hass.async_create_background_task(
+                    self._async_startup_sync(), "ledvance_cloud_startup")
+                return {key: replace(dev, dps={}, is_online=False,
+                                     lan_reachable=False, dps_seen={})
+                        for key, dev in self._saved_devices.items()}
+        known = dict(self.data or self._saved_devices)
+        revisions = dict(self._command_revision)
+        pending = set(self._commands_pending)
+        inventory = (not self._last_cloud_inventory or
+                     time.monotonic() - self._last_cloud_inventory >= _CLOUD_INTERVAL)
+        try:
+            async with self._cloud_io_lock:
+                if self._stopping:
+                    return known
+                if inventory:
+                    devices = await self.hass.async_add_executor_job(self._fetch_all_devices)
+                else:
+                    devices = await self.hass.async_add_executor_job(self._fetch_cloud_states, known)
+        except Exception as exc:
+            if not known:
+                raise UpdateFailed("Cloud unavailable and no cached devices") from exc
+            if not self._cloud_unavailable:
+                _LOGGER.warning("Cloud-only: cloud unavailable (%s)", type(exc).__name__)
+            self._cloud_unavailable = True
+            devices = {key: replace(dev, is_online=False, dps={}, lan_reachable=False,
+                                    dps_seen={}) for key, dev in known.items()}
+        else:
+            if inventory and devices:
+                self._last_cloud_inventory = time.monotonic()
+            if self._cloud_unavailable:
+                _LOGGER.info("Cloud-only: cloud connection restored")
+            self._cloud_unavailable = False
+            for key, dev in known.items():
+                if key not in devices:
+                    devices[key] = replace(dev, is_online=False, dps={},
+                                           lan_reachable=False, dps_seen={})
+            if inventory:
+                self._saved_devices = dict(devices)
+                await self._async_save_device_cache(devices)
+        # Do not publish a state observation crossing a command transaction.
+        for key, current in (self.data or {}).items():
+            if key in pending or key in self._commands_pending or revisions.get(key, 0) != self._command_revision.get(key, 0):
+                if key in devices:
+                    devices[key] = replace(devices[key], dps=current.dps,
+                                           is_online=current.is_online)
+                else:
+                    devices[key] = current
+        if self._startup_sync_task is None or self._startup_sync_task.done():
+            self._startup_sync_task = self.hass.async_create_background_task(
+                self._async_startup_sync(initial_delay=self.cloud_poll_interval), "ledvance_cloud_sync")
+        return devices
+
+    def _fetch_cloud_states(self, known: DevicesData) -> DevicesData:
+        """Read cloud device detail, including online flag, without LAN I/O."""
+        if self.mode != MODE_CLOUD_ONLY:
+            raise RuntimeError("Cloud-only state fetch called in another mode")
+        if self.api.sid is None:
+            self.api.login()
+        result = {}
+        for key, dev in known.items():
+            try:
+                info = self.api._device_info(key)
+            except (CannotConnect, TooManyRequests, InvalidAuthentication):
+                raise
+            except Exception as exc:
+                _LOGGER.warning("Cloud-only device state unavailable: %s", type(exc).__name__)
+                result[key] = replace(dev, is_online=False, dps={}, lan_reachable=False, dps_seen={})
+            else:
+                result[key] = replace(dev, is_online=bool(info.is_online and info.dps),
+                                      dps=info.dps if info.is_online else {},
+                                      lan_reachable=False, dps_seen={})
+        return result
+
+    def _start_lan_monitor(self) -> None:
+        if self.mode != MODE_CLOUD_ONLY and not self._stopping and (self._lan_monitor_task is None or self._lan_monitor_task.done()):
+            self._lan_monitor_task = self.hass.async_create_background_task(
+                self._lan_monitor_loop(), "ledvance_lan_monitor"
+            )
+
+    async def _async_startup_sync(self, initial_delay: float = 5) -> None:
+        """Independent cloud clock; LAN updates cannot postpone it."""
+        while self.data is None and not self._stopping:
+            await asyncio.sleep(0.05)
+        if self._stopping:
+            return
+        self._start_lan_monitor()
+        self._start_lan_scan()
+        if self.mode == MODE_LAN_ONLY:
+            return
+        delay = initial_delay
+        while not self._stopping:
+            try:
+                await asyncio.wait_for(self._cloud_wakeup.wait(), timeout=delay)
+            except asyncio.TimeoutError:
+                pass
+            self._cloud_wakeup.clear()
+            if self._stopping:
+                break
+            if (self.mode == MODE_CLOUD_ONLY and
+                    self.api.rate_limit_events != self._cloud_rate_limit_seen):
+                delay = self._cloud_poll_delay()
+                continue
+            started = time.monotonic()
+            _LOGGER.debug("Independent cloud refresh starting")
+            await self.async_refresh()
+            _LOGGER.debug("Independent cloud refresh finished in %.3f seconds",
+                          time.monotonic() - started)
+            if self.mode == MODE_CLOUD_ONLY:
+                interval = self._cloud_poll_delay()
+                # Never immediately restart after a slow API cycle.
+                delay = max(0.1, interval - (time.monotonic() - started))
+                if interval > self.cloud_poll_interval:
+                    delay = interval  # backoff starts after the cycle completes
+            else:
+                delay = max(0, _CLOUD_INTERVAL - (time.monotonic() - started))
+
+    def _cloud_poll_delay(self) -> int:
+        """Back off on any rate-limit event, including successful API retries."""
+        count = self.api.rate_limit_events
+        if count != self._cloud_rate_limit_seen:
+            self._cloud_rate_limit_seen = count
+            self._cloud_clean_cycles = 0
+            self._cloud_effective_interval = min(
+                300, max(30, self._cloud_effective_interval * 2))
+            _LOGGER.warning("Cloud polling rate-limit backoff: %ds",
+                            self._cloud_effective_interval)
+        elif self._cloud_effective_interval > self.cloud_poll_interval:
+            if not self._cloud_unavailable and self.last_update_success:
+                self._cloud_clean_cycles += 1
+                if self._cloud_clean_cycles >= 3:
+                    self._cloud_clean_cycles = 0
+                    self._cloud_effective_interval = max(
+                        self.cloud_poll_interval, self._cloud_effective_interval // 2)
+                    _LOGGER.info("Cloud polling recovery: %ds",
+                                 self._cloud_effective_interval)
+            else:
+                self._cloud_clean_cycles = 0
+        return self._cloud_effective_interval
+
+    def _start_lan_scan(self) -> None:
+        if self.mode != MODE_CLOUD_ONLY and not self._stopping and (self._lan_scan_task is None or self._lan_scan_task.done()):
+            self._lan_scan_task = self.hass.async_create_background_task(
+                self._lan_scan_loop(), "ledvance_lan_discovery")
+
+    async def _async_scan_lan(self) -> None:
+        if self.mode == MODE_CLOUD_ONLY:
+            return
+        try:
+            scan = await self.hass.async_add_executor_job(self._scan_lan)
+            self._lan_cache.update(scan)
+            _LOGGER.debug("Independent LAN scan found %d devices", len(scan))
+        except Exception as exc:
+            _LOGGER.warning("LAN scan failed (non-fatal): %s", type(exc).__name__)
+        finally:
+            self._last_lan_scan = time.monotonic()
+
+    async def _lan_scan_loop(self) -> None:
+        while not self._stopping:
+            delay = max(0, LAN_SCAN_INTERVAL - (time.monotonic() - self._last_lan_scan)) if self._last_lan_scan else 0
+            try:
+                await asyncio.wait_for(self._scan_wakeup.wait(), timeout=delay)
+            except asyncio.TimeoutError:
+                pass
+            if self._stopping:
+                break
+            self._scan_wakeup.clear()
+            await self._async_scan_lan()
+
+    async def _async_poll_cached_devices(self, known: DevicesData) -> DevicesData:
+        """Poll known devices locally without requiring cloud metadata."""
+        result: DevicesData = {}
+        for dev_id, dev in list(known.items()):
+            lan = self._lan_cache.get(dev_id, {})
+            ip = lan.get("ip") or dev.lan_ip
+            version = lan.get("version") or dev.version
+            dps = await self.hass.async_add_executor_job(
+                self._poll_dps_local, dev_id, ip, dev.local_key, version, dev.schema
+            )
+            current = (self.data or {}).get(dev_id, dev)
+            result[dev_id] = _merge_lan_state(
+                replace(current, lan_ip=ip, version=version), dps, time.monotonic())
+            _LOGGER.debug("Offline LAN poll for %s: %s", dev_id, dps is not None)
+        return result
+
+    def _device_io_lock(self, device_id: str) -> threading.Lock:
+        """Shared worker-thread lock for all LAN reads and writes."""
+        with self._poll_locks_guard:
+            return self._poll_locks.setdefault(device_id, threading.Lock())
+
+    async def async_execute_command(
+        self, device_id: str, command: dict | Callable[[], dict]
+    ) -> None:
+        """Serialize commands and reject stale poll results."""
+        from .local_control import async_send_command
+
+        lock = self._command_locks.setdefault(device_id, asyncio.Lock())
+        async with lock:
+            if self._stopping:
+                raise HomeAssistantError("Integration is reloading")
+            dps = command() if callable(command) else command
+            if not dps:
+                return
+            device = (self.data or {}).get(device_id)
+            if device is None:
+                raise HomeAssistantError("Device no longer available")
+            self._commands_pending.add(device_id)
+            self._command_revision[device_id] = self._command_revision.get(device_id, 0) + 1
+            try:
+                # Keep the command transaction alive if its caller is cancelled.
+                async def send():
+                    if self.mode == MODE_CLOUD_ONLY:
+                        async with self._cloud_io_lock:
+                            return await async_send_command(
+                                self.hass, self.api, device, dps, self._device_io_lock(device_id),
+                                allow_lan=False)
+                    return await async_send_command(
+                        self.hass, self.api, device, dps, self._device_io_lock(device_id),
+                        allow_cloud=self.mode != MODE_LAN_ONLY)
+                task = asyncio.create_task(send())
+                try:
+                    success = await asyncio.shield(task)
+                except asyncio.CancelledError:
+                    success = await task
+                    if success:
+                        if self.mode != MODE_CLOUD_ONLY:
+                            self.async_optimistic_update(device_id, dps, confirmed_lan=success == "lan")
+                        if success == "cloud":
+                            if self.mode == MODE_CLOUD_ONLY:
+                                self._schedule_cloud_confirmation(device_id, dps, self._command_revision[device_id] + 1)
+                            else:
+                                self._cloud_wakeup.set()
+                    raise
+                if not success:
+                    raise HomeAssistantError(f"Command failed for {device.name}")
+                if self.mode != MODE_CLOUD_ONLY:
+                    self.async_optimistic_update(device_id, dps, confirmed_lan=success == "lan")
+            finally:
+                self._command_revision[device_id] += 1
+                self._commands_pending.discard(device_id)
+            if success == "cloud":
+                if self.mode == MODE_CLOUD_ONLY:
+                    self._schedule_cloud_confirmation(device_id, dps, self._command_revision[device_id])
+                else:
+                    self._cloud_wakeup.set()
+
+    def _schedule_cloud_confirmation(self, device_id: str, dps: dict, revision: int) -> None:
+        if self._stopping or self.mode != MODE_CLOUD_ONLY:
+            return
+        task = self.hass.async_create_background_task(
+            self._async_confirm_cloud_command(device_id, dict(dps), revision),
+            "ledvance_cloud_confirmation")
+        self._cloud_confirmation_tasks.add(task)
+        task.add_done_callback(self._cloud_confirmation_tasks.discard)
+
+    async def _async_confirm_cloud_command(self, device_id: str, dps: dict, revision: int) -> None:
+        """Confirm a cloud write from observed DPS, without replay or optimistic state."""
+        from .local_control import _missing
+
+        target = {str(k): v for k, v in dps.items()}
+        started = time.monotonic()
+        def current_command(stage: str) -> bool:
+            if self._stopping or self.mode != MODE_CLOUD_ONLY:
+                reason = "integration stopping or mode changed"
+            elif (device_id in self._commands_pending
+                  or self._command_revision.get(device_id, 0) != revision):
+                reason = "superseded by newer command revision"
+            else:
+                return True
+            _LOGGER.debug(
+                "Cloud confirmation discarded for %s: revision %d, stage %s, reason %s",
+                device_id, revision, stage, reason)
+            return False
+
+        for attempt, deadline in enumerate((0.5, 1.5, 3.0), 1):
+            await asyncio.sleep(max(0, deadline - (time.monotonic() - started)))
+            if not current_command("before lock"):
+                return
+            async with self._cloud_io_lock:
+                if not current_command("after lock"):
+                    return
+                device = (self.data or {}).get(device_id)
+                if device is None:
+                    _LOGGER.debug("Cloud confirmation discarded for %s: revision %d, device missing", device_id, revision)
+                    return
+                try:
+                    states = await self.hass.async_add_executor_job(
+                        self._fetch_cloud_states, {device_id: device})
+                except Exception as exc:
+                    _LOGGER.debug("Cloud confirmation unavailable for %s: %s", device_id, type(exc).__name__)
+                    return  # regular polling handles recovery/rate limits
+                if not current_command("after readback"):
+                    return
+                observed = states.get(device_id)
+                if observed is None or not observed.is_online:
+                    _LOGGER.debug("Cloud confirmation device unavailable for %s", device_id)
+                    return
+                hex_dps = {str(device.dps_map[c]) for c in
+                           ("colour_data", "colour_data_v2", "scene_data", "scene_data_v2")
+                           if c in device.dps_map}
+                missing = _missing(target, observed.dps, hex_dps)
+                _LOGGER.debug("Cloud confirmation readback for %s: attempt %d, target DPS %s, mismatched DPS %s",
+                              device_id, attempt, sorted(target), missing)
+                if not missing:
+                    latest = (self.data or {}).get(device_id)
+                    if latest is None:
+                        _LOGGER.debug("Cloud confirmation discarded for %s: revision %d, device missing after readback", device_id, revision)
+                        return
+                    # Invalidate any periodic snapshot that predates this observation.
+                    self._command_revision[device_id] = revision + 1
+                    self.async_set_updated_data({**self.data, device_id: replace(
+                        latest, dps=observed.dps, is_online=True,
+                        lan_reachable=False, dps_seen={})})
+                    _LOGGER.debug("Cloud confirmation verified for %s: attempt %d in %.3f seconds",
+                                  device_id, attempt, time.monotonic() - started)
+                    return
+        _LOGGER.debug("Cloud confirmation pending for %s; regular polling continues", device_id)
+
+    def async_optimistic_update(self, device_id: str, dps_patch: dict, *, confirmed_lan: bool = False) -> None:
         """Immediately apply a DPS patch to the cached data without a network round-trip.
 
         Call this right after sending a command so the UI reflects the intended
@@ -130,13 +619,17 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         if self.data is None or device_id not in self.data:
             return
         dev = self.data[device_id]
-        patched = replace(dev, dps={**dev.dps, **dps_patch})
+        patched = (_merge_lan_state(dev, dps_patch, time.monotonic()) if confirmed_lan
+                   else replace(dev, dps={**dev.dps, **dps_patch},
+                                dps_seen={k: v for k, v in dev.dps_seen.items() if k not in dps_patch}))
         self.async_set_updated_data({**self.data, device_id: patched})
 
     def _fetch_all_devices(self) -> DevicesData:
         """Synchronous: fetch all devices from all groups."""
         # Re-login if needed (API auto-re-logins on session expiry,
         # but explicit login on first run or after auth error)
+        if self.mode == MODE_LAN_ONLY:
+            raise RuntimeError("Cloud fetch forbidden in LAN-only mode")
         if self.api.sid is None:
             self.api.login()
 
@@ -151,28 +644,39 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             if not group_id:
                 continue
             try:
-                devices: list[DeviceInfo] = self.api.devices(group_id)
+                devices: list[CloudDeviceInfo] = self.api.devices(group_id)
+            except CannotConnect:
+                raise
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("Failed to fetch devices for group %s: %s", group_id, exc)
                 continue
 
             for dev_info in devices:
                 # Get fresh DPS — try LAN first, fall back to cloud
+                previous = (self.data or {}).get(dev_info.dev_id) or self._saved_devices.get(dev_info.dev_id)
                 lan = self._lan_cache.get(dev_info.dev_id, {})
-                dps = self._poll_dps_local(
-                    dev_info.dev_id,
-                    lan.get("ip"),
-                    dev_info.local_key,
-                    lan.get("version"),
-                )
-                if dps is not None:
-                    _LOGGER.debug("DPS for '%s' fetched via LAN", dev_info.name)
+                if previous:
+                    lan = {"ip": lan.get("ip") or previous.lan_ip,
+                           "version": lan.get("version") or previous.version}
+                # Known LAN devices are owned by the independent LAN monitor.
+                # Cloud metadata must not overwrite their live state.
+                if self.mode == MODE_CLOUD_ONLY:
+                    dps = dev_info.dps if dev_info.is_online else {}
+                    lan_reachable = False
+                elif previous and previous.lan_ip and previous.local_key and previous.version:
+                    dps = previous.dps
+                    lan_reachable = previous.is_online
                 else:
-                    try:
-                        dps = self.api.get_dps(dev_info.dev_id)
-                    except Exception as exc:  # noqa: BLE001
-                        _LOGGER.warning("Failed to fetch DPS for %s: %s", dev_info.dev_id, exc)
-                        dps = dev_info.dps  # last resort: keep previous values
+                    dps = self._poll_dps_local(
+                        dev_info.dev_id, lan.get("ip"), dev_info.local_key,
+                        lan.get("version"), dev_info.schema,
+                    )
+                    lan_reachable = dps is not None
+                    if dps is None:
+                        try:
+                            dps = self.api.get_dps(dev_info.dev_id)
+                        except Exception:
+                            dps = dev_info.dps
 
                 device_type = detect_device_type(dev_info.schema, dev_info.product_id)
                 dps_map = get_dps_map(dev_info.schema)
@@ -180,8 +684,8 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 # If the device responded on LAN it's definitely online;
                 # fall back to cloud's is_online only when LAN isn't available.
                 lan_ip = lan.get("ip")
-                lan_reachable = dps is not None and bool(lan_ip)
-                is_online = lan_reachable or dev_info.is_online
+                is_online = (bool(dev_info.is_online and dps) if self.mode == MODE_CLOUD_ONLY
+                             else lan_reachable or dev_info.is_online)
 
                 result[dev_info.dev_id] = CoordinatorDeviceData(
                     device_id=dev_info.dev_id,
@@ -201,16 +705,59 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                     fw_version=dev_info.fw_version,
                     room_name=dev_info.room_name,
                 )
+                if self.mode != MODE_CLOUD_ONLY and previous and previous.lan_ip and previous.local_key and previous.version:
+                    result[dev_info.dev_id] = replace(result[dev_info.dev_id],
+                        is_online=previous.is_online, lan_reachable=previous.lan_reachable,
+                        dps_seen=previous.dps_seen)
+                elif lan_reachable:
+                    result[dev_info.dev_id] = _merge_lan_state(
+                        replace(result[dev_info.dev_id], dps={}), dps, time.monotonic())
 
         _LOGGER.debug("Fetched %d devices from cloud", len(result))
         return result
 
     @staticmethod
-    def _poll_dps_local(
+    def _local_dps_requests(schema: list) -> tuple[list[int], list[int]]:
+        """Derive readable and actively refreshed DPS from the device schema."""
+        readable: set[int] = set()
+        refresh: set[int] = set()
+        for item in schema or []:
+            if not isinstance(item, dict):
+                continue
+            mode = str(item.get("mode") or "").lower()
+            if mode not in ("", "ro", "rw"):
+                continue
+            raw_id = item.get("id")
+            if isinstance(raw_id, bool) or not str(raw_id).isdigit():
+                continue
+            dp = int(raw_id)
+            if not 1 <= dp <= 255:
+                continue
+            readable.add(dp)
+            code = str(item.get("code") or "")
+            if code in {
+                "switch_led", "work_mode", "bright_value", "bright_value_v2",
+                "temp_value", "temp_value_v2", "colour_data", "colour_data_v2",
+                "scene_data", "scene_data_v2", "switch",
+            } or code.startswith("switch_"):
+                refresh.add(dp)
+        return sorted(readable), sorted(refresh)
+
+    def _poll_dps_local(self, device_id: str, ip: str | None,
+                        local_key: str, version: str | None, schema: list) -> dict | None:
+        """Serialize status reads, including reads from the cloud refresh worker."""
+        if self.mode == MODE_CLOUD_ONLY:
+            return None
+        with self._device_io_lock(device_id):
+            return self._poll_dps_local_impl(device_id, ip, local_key, version, schema)
+
+    @staticmethod
+    def _poll_dps_local_impl(
         device_id: str,
         ip: str | None,
         local_key: str,
         version: str | None,
+        schema: list,
     ) -> dict | None:
         """Try to read DPS state from a device over LAN via tinytuya.
 
@@ -230,11 +777,45 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 local_key=local_key,
                 version=float(version),
             )
-            d.set_socketTimeout(3)
-            status = d.status()
-            if isinstance(status, dict) and "Error" not in status:
-                raw = status.get("dps", {})
-                return {str(k): v for k, v in raw.items()}
+            d.set_socketTimeout(2)
+            d.set_socketRetryLimit(1)
+            d.set_socketRetryDelay(0)
+            readable, refresh = LedvanceTuyaCoordinator._local_dps_requests(schema)
+            if readable:
+                d.add_dps_to_request(readable)
+            combined_dps = {}
+            _LOGGER.debug("LAN DPS request for %s: readable=%s refresh=%s",
+                          device_id, readable, refresh)
+
+            updated = None
+            if refresh:
+                try:
+                    updated = d.updatedps(refresh)
+                except Exception as exc:
+                    _LOGGER.debug("LAN updatedps failed for %s: %s", device_id, exc)
+            _LOGGER.debug("RAW LAN UPDATEDPS: %r", updated)
+
+            if isinstance(updated, dict) and str(updated.get("Err")) in {"901", "905"}:
+                return None
+
+            status = None
+            try:
+                status = d.status()
+            except Exception as exc:
+                _LOGGER.debug("LAN status failed for %s: %s", device_id, exc)
+            _LOGGER.debug("RAW LAN STATUS: %r", status)
+
+            for response in (updated, status):
+                if isinstance(response, dict) and "Error" not in response and str(response.get("Err", 0)) == "0":
+                    raw = response.get("dps")
+                    if isinstance(raw, dict):
+                        combined_dps.update(
+                            {str(k): v for k, v in raw.items()}
+                        )
+
+            _LOGGER.debug("COMBINED LAN DPS: %r", combined_dps)
+            if combined_dps:
+                return combined_dps
         except Exception as exc:  # noqa: BLE001
             _LOGGER.debug("Local DPS poll failed for %s (%s): %s", device_id, ip, exc)
         return None
@@ -246,10 +827,11 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         between polls is 5/N seconds, so only one device is being queried at
         any given moment and the network is never flooded.
         """
+        first_poll = True
         try:
             while True:
                 if not self.data:
-                    await asyncio.sleep(5)
+                    await asyncio.sleep(0.05)
                     continue
 
                 device_ids = list(self.data.keys())
@@ -264,43 +846,65 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                         await asyncio.sleep(gap)
                         continue
 
-                    ip = dev.lan_ip
-                    version = dev.version
+                    lan = self._lan_cache.get(dev_id, {})
+                    ip = lan.get("ip") or dev.lan_ip
+                    version = lan.get("version") or dev.version
 
                     if ip and dev.local_key and version:
+                        if first_poll:
+                            _LOGGER.debug("LAN monitor first poll starting")
+                            first_poll = False
+                        revision = self._command_revision.get(dev_id, 0)
+                        pending = dev_id in self._commands_pending
                         dps = await self.hass.async_add_executor_job(
-                            self._poll_dps_local, dev_id, ip, dev.local_key, version
+                            self._poll_dps_local, dev_id, ip, dev.local_key, version, dev.schema
                         )
-                        lan_online = dps is not None
-
-                        # Only push an update when something actually changed.
+                        # Only accept a poll from the current command revision.
                         current = self.data.get(dev_id) if self.data else None
-                        if current is not None and (
-                            lan_online != current.is_online
-                            or (dps is not None and dps != current.dps)
-                        ):
-                            updated = replace(
-                                current,
-                                is_online=lan_online,
-                                dps=dps if dps is not None else current.dps,
+                        if (not pending and dev_id not in self._commands_pending
+                            and revision == self._command_revision.get(dev_id, 0)
+                            and current is not None):
+                            updated = _merge_lan_state(
+                                replace(current, lan_ip=ip, version=version) if dps else current,
+                                dps, time.monotonic(),
                             )
-                            self.async_set_updated_data({**self.data, dev_id: updated})
+                            # Keep timestamps even when the visible state is unchanged.
+                            metadata_changed = (updated.lan_ip, updated.version) != (current.lan_ip, current.version)
+                            if replace(updated, dps_seen=current.dps_seen) != current:
+                                self.async_set_updated_data({**self.data, dev_id: updated})
+                            else:
+                                self.data = {**self.data, dev_id: updated}
+                            if metadata_changed and dps and self.mode == MODE_LAN_ONLY:
+                                await self._async_save_device_cache(self.data)
 
                     await asyncio.sleep(gap)
         except asyncio.CancelledError:
             pass
 
     async def async_shutdown(self) -> None:
-        """Cancel the LAN monitor background task."""
+        """Drain in-flight cloud work before a mode switch; stop periodic tasks."""
+        self._stopping = True
+        self._cloud_wakeup.set()
+        self._scan_wakeup.set()
+        for task in (self._startup_sync_task, self._lan_scan_task):
+            if task and not task.done():
+                await task
         if self._lan_monitor_task and not self._lan_monitor_task.done():
             self._lan_monitor_task.cancel()
             try:
                 await self._lan_monitor_task
             except asyncio.CancelledError:
                 pass
+        for lock in list(self._command_locks.values()):
+            async with lock:
+                pass
+        if self._cloud_confirmation_tasks:
+            await asyncio.gather(*tuple(self._cloud_confirmation_tasks), return_exceptions=True)
 
     def _scan_lan(self) -> dict[str, dict]:
         """Synchronous: scan LAN for Tuya devices. Returns {device_id: {ip, version}}."""
+        if self.mode == MODE_CLOUD_ONLY:
+            return {}
         try:
             import tinytuya  # noqa: PLC0415
         except ImportError:
