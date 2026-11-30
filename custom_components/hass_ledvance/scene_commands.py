@@ -1,6 +1,8 @@
 """Scene command construction for the verified scene_data wire format."""
 from __future__ import annotations
 
+import json
+
 from .scene_codec import decode_scene, encode_scene
 from .scene_validator import is_valid_scene
 
@@ -28,7 +30,10 @@ def build_scene_command(device, payload: str) -> dict:
         row = schema.get(code, {})
         if str(row.get("mode", "")).lower() not in ("rw", "wo"):
             raise ValueError(f"{code} is not writable")
-    mode_values = schema["work_mode"].get("property", {}).get("range")
+    prop = schema["work_mode"].get("property", {})
+    if isinstance(prop, str):
+        prop = json.loads(prop)
+    mode_values = prop.get("range") if isinstance(prop, dict) else None
     if not isinstance(mode_values, list) or "scene" not in mode_values:
         raise ValueError("device does not advertise scene mode")
     return dict(zip(ids, (True, "scene", encode_scene(scene))))
