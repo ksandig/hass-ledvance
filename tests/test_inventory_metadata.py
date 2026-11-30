@@ -1,4 +1,5 @@
 """Manual inventory synchronization must not overwrite live device state."""
+import asyncio
 from dataclasses import replace
 from unittest.mock import AsyncMock, MagicMock
 
@@ -220,3 +221,62 @@ async def test_stopping_integration_rejects_explicit_sync(sync_coordinator):
     with pytest.raises(HomeAssistantError):
         await c.async_sync_device_inventory()
     c.api.device_inventory.assert_not_called()
+
+
+async def test_concurrent_refresh_and_cache_write_cannot_replace_manual_inventory(sync_coordinator):
+    c = sync_coordinator
+    c.mode = MODE_HYBRID
+    c.api.device_inventory.return_value = {"new": _cloud("new")}
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def slow_save(payload):
+        started.set()
+        await release.wait()
+
+    c._store.async_save.side_effect = slow_save
+    sync = asyncio.create_task(c.async_sync_device_inventory())
+    tasks = [sync]
+    try:
+        await asyncio.wait_for(started.wait(), timeout=5)
+        stale_write = asyncio.create_task(c._async_save_device_cache(c.data))
+        refresh = asyncio.create_task(c._async_update_data())
+        tasks.extend([stale_write, refresh])
+        await asyncio.sleep(0)
+        assert not stale_write.done()
+        assert not refresh.done()
+        release.set()
+        result, write_result, refreshed_data = await asyncio.wait_for(
+            asyncio.gather(*tasks), timeout=5
+        )
+        assert result == {"added": 1, "refreshed": 0, "retained": 2}
+        assert write_result is False
+        assert refreshed_data is c.data
+        assert set(c._saved_devices) == {"one", "missing", "new"}
+        c._store.async_save.assert_awaited_once()
+        c.api.device_inventory.assert_called_once_with()
+        c.api.groups.assert_not_called()
+    finally:
+        release.set()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+
+@pytest.mark.parametrize("mode", [MODE_LAN_ONLY, MODE_HYBRID, MODE_CLOUD_ONLY])
+async def test_synchronized_metadata_survives_coordinator_recreation(sync_coordinator, mode):
+    c = sync_coordinator
+    c.mode = mode
+    c.api.device_inventory.return_value = {"one": _cloud(), "new": _cloud("new")}
+    await c.async_sync_device_inventory()
+    payload = c._store.async_save.await_args.args[0]
+    restored = LedvanceTuyaCoordinator(c.hass, c.api, "test-entry", mode=mode)
+    restored._store = MagicMock()
+    restored._store.async_load = AsyncMock(return_value=payload)
+    await restored.async_load_device_cache()
+    assert set(restored._saved_devices) == {"one", "missing", "new"}
+    assert restored._saved_devices["one"].local_key == "new-key"
+    assert restored._saved_devices["one"].lan_ip == c.data["one"].lan_ip
+    assert restored._saved_devices["one"].version == c.data["one"].version
+    assert all(not dev.is_online and dev.dps == {} for dev in restored._saved_devices.values())
+    assert restored.mode == mode
+    assert not restored._sync_pending_reload
+    c.api.device_inventory.assert_called_once_with()
