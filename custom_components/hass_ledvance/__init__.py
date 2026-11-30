@@ -51,6 +51,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
         cloud_poll_interval=entry.options.get(CONF_CLOUD_POLL_INTERVAL),
     )
     await coordinator.async_load_device_cache()
+    await coordinator.async_load_scene_storage(entry.entry_id)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
