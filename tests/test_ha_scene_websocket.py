@@ -1,6 +1,6 @@
 """Tests of HA WebSocket scene handlers and command registration."""
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 
@@ -37,12 +37,16 @@ async def test_decode_encode_roundtrip(hass):
 
 
 @pytest.mark.asyncio
-async def test_non_admin_denied(hass):
+async def test_non_admin_codec_and_device_access(hass):
     conn = connection(False)
-    for handler in (ws_devices, ws_list, ws_decode, ws_encode):
-        handler(hass, conn, {"id": 1})
-    assert conn.send_error.call_count == 4
-    conn.send_result.assert_not_called()
+    ws_decode(hass, conn, {"id": 1, "payload": PAYLOAD})
+    assert result(conn)["valid"]
+    decoded = result(conn)
+    ws_encode(hass, conn, {"id": 2, "header": decoded["header"], "blocks": decoded["blocks"]})
+    assert result(conn)["payload"] == PAYLOAD
+    with patch("custom_components.hass_ledvance.scene_websocket.can_access_device", return_value=False):
+        ws_list(hass, conn, {"id": 3, "entry_id": "entry", "device_id": "dev"})
+    assert conn.send_error.call_args.args[1] == "unauthorized"
 
 
 @pytest.mark.asyncio
@@ -71,6 +75,19 @@ async def test_scene_device_scope(hass):
     ws_list(hass, conn, {"id": 2, "entry_id": "entry", "device_id": "dev"})
     assert result(conn)["scenes"][0]["id"] == scene.id
     assert result(conn)["active_effect"] == "Read"
+    user_conn = connection(False)
+    with patch("custom_components.hass_ledvance.scene_websocket.can_access_device", return_value=True), patch(
+        "custom_components.hass_ledvance.scene_websocket.can_manage_shared_scenes", return_value=False
+    ):
+        ws_devices(hass, user_conn, {"id": 4})
+        assert len(result(user_conn)["devices"]) == 1
+        assert result(user_conn)["devices"][0]["can_control"]
+        assert not result(user_conn)["devices"][0]["can_manage_scenes"]
+        ws_list(hass, user_conn, {"id": 5, "entry_id": "entry", "device_id": "dev"})
+        assert result(user_conn)["active_effect"] == "Read"
+    with patch("custom_components.hass_ledvance.scene_websocket.can_access_device", return_value=False):
+        ws_devices(hass, user_conn, {"id": 6})
+        assert result(user_conn)["devices"] == []
     ws_list(hass, conn, {"id": 3, "entry_id": "other", "device_id": "dev"})
     conn.send_error.assert_called_once()
 
