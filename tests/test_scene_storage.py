@@ -108,3 +108,50 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(RuntimeError):
             await restored.async_create("no", PAYLOAD)
         self.assertEqual(self.backend.data, {"schema": 999})
+
+    async def test_close_drains_inflight_write(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        original_save = self.backend.async_save
+
+        async def delayed_save(data):
+            started.set()
+            await release.wait()
+            await original_save(data)
+
+        self.backend.async_save = delayed_save
+        write = asyncio.create_task(self.store.async_create("Read", PAYLOAD))
+        await started.wait()
+        close = asyncio.create_task(self.store.async_close())
+        await asyncio.sleep(0)
+        self.assertFalse(close.done())
+        release.set()
+        scene = await write
+        await close
+        with self.assertRaises(RuntimeError):
+            await self.store.async_create("late", PAYLOAD)
+        restored = SceneStorage(self.backend)
+        await restored.async_load()
+        self.assertEqual(restored.users(), (scene,))
+
+    async def test_cancelled_write_preserves_committed_state(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        original_save = self.backend.async_save
+
+        async def delayed_save(data):
+            started.set()
+            await release.wait()
+            await original_save(data)
+
+        self.backend.async_save = delayed_save
+        write = asyncio.create_task(self.store.async_create("Read", PAYLOAD))
+        await started.wait()
+        write.cancel()
+        release.set()
+        with self.assertRaises(asyncio.CancelledError):
+            await write
+        restored = SceneStorage(self.backend)
+        await restored.async_load()
+        self.assertEqual(len(restored.users()), 1)
+        self.assertEqual(restored.users(), self.store.users())
