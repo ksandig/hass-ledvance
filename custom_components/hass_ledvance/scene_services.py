@@ -4,11 +4,13 @@ from __future__ import annotations
 from dataclasses import asdict
 
 import voluptuous as vol
+from homeassistant.auth.permissions.const import POLICY_CONTROL
 from homeassistant.core import HomeAssistant, ServiceCall, SupportsResponse, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
+from .scene_permissions import can_access_device, can_manage_shared_scenes
 
 _ENTRY = {vol.Required("entry_id"): cv.string}
 _DEVICE = {**_ENTRY, vol.Required("device_id"): cv.string}
@@ -30,6 +32,20 @@ async def async_handle_scene_service(hass: HomeAssistant, call: ServiceCall) -> 
     data = call.data
     coordinator = hass.data.get(DOMAIN, {}).get(data["entry_id"])
     if coordinator is None or coordinator._stopping:
+        raise HomeAssistantError("LEDVANCE config entry is not available")
+    # Userless contexts are trusted internal HA automation calls.
+    if call.context.user_id is not None:
+        user = await hass.auth.async_get_user(call.context.user_id)
+        if user is None or not user.is_active:
+            raise HomeAssistantError("Scene operation not authorized")
+        if call.service in ("apply_scene", "refresh_scene_catalog"):
+            allowed = can_access_device(hass, user, data["entry_id"], data["device_id"], POLICY_CONTROL)
+        else:
+            allowed = can_manage_shared_scenes(hass, user, data["entry_id"], coordinator)
+        if not allowed:
+            raise HomeAssistantError("Scene operation not authorized")
+    # Authorization lookup can yield while an entry unloads.
+    if coordinator._stopping or hass.data.get(DOMAIN, {}).get(data["entry_id"]) is not coordinator:
         raise HomeAssistantError("LEDVANCE config entry is not available")
     storage = coordinator.scene_storage
     if storage is None:
