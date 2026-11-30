@@ -11,6 +11,7 @@ from .api import TuyaAPI
 from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
+from .scene_services import async_register_scene_services, async_unregister_scene_services
 
 _LOGGER = logging.getLogger(__name__)
 _CONF_SID = "_sid"
@@ -57,6 +58,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_register_scene_services(hass)
     return True
 
 
@@ -68,4 +70,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        async_unregister_scene_services(hass)
     return unloaded
