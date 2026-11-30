@@ -42,7 +42,7 @@ from .coordinator import (
 )
 from .schema_parser import get_enum_range, get_integer_range
 from .scene_effects import scene_effects, active_effect
-from .scene_commands import build_scene_command
+from .scene_commands import build_scene_command, supports_scene
 
 _COLOUR_WORK_MODES = {"white", "colour"}
 
@@ -244,10 +244,10 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         return self._parse_colour_data(str(raw))
 
     def _stored_effects(self):
-        if "scene" not in self._effect_modes or self._device_id not in self.coordinator.data:
+        if getattr(self.coordinator, "_stopping", False) or "scene" not in self._effect_modes or self._device_id not in self.coordinator.data:
             return {}
         device = self._device_data
-        if not all(device.dps_map.get(c) for c in ("switch_led", "work_mode", "scene_data")):
+        if not supports_scene(device):
             return {}
         return scene_effects(getattr(self.coordinator, "scene_storage", None),
                              self._device_id, self._effect_modes)
