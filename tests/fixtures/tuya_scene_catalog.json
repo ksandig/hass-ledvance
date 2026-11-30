@@ -1,0 +1,344 @@
+[
+  {
+    "dpCode": "scene_data",
+    "plateName": "Mode",
+    "data": [
+      {
+        "id": 166,
+        "name": "Sanftes Atmen",
+        "sceneData": "3046460200000000000003e80000464602000000000000000a000046460200000000000003e803e8464602000000000000000a03e8",
+        "sceneNum": "100",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 168,
+        "name": "Atmen",
+        "sceneData": "3146460200000000000003e80000464602000000000000000a0000",
+        "sceneNum": "100",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 171,
+        "name": "Wechsel",
+        "sceneData": "32646401000000000000000a000064640100000000000001f4000064640100000000000003e8000064640100000000000001f40000",
+        "sceneNum": "100",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 174,
+        "name": "Rhythmisch",
+        "sceneData": "33545402000000000000000a0000545402000000000000011c000054540200000000000003e80000545402000000000000000a0000",
+        "sceneNum": "100",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 81,
+        "name": "Wiese",
+        "sceneData": "04464602007803e803e800000000464602007803e8000a00000000",
+        "sceneNum": "04",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 82,
+        "name": "Bunt",
+        "sceneData": "05464601000003e803e800000000464601007803e803e80000000046460100f003e803e800000000464601003d03e803e80000000046460100ae03e803e800000000464601011303e803e800000000",
+        "sceneNum": "05",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 83,
+        "name": "Schillernd",
+        "sceneData": "06464601000003e803e800000000464601007803e803e80000000046460100f003e803e800000000",
+        "sceneNum": "06",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 84,
+        "name": "Prachtvoll",
+        "sceneData": "07464602000003e803e800000000464602007803e803e80000000046460200f003e803e800000000464602003d03e803e80000000046460200ae03e803e800000000464602011303e803e800000000",
+        "sceneNum": "07",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 97,
+        "name": "Himmel",
+        "sceneData": "2046460200ae03e803e80000000046460200b4012c03e80000000046460200b4003203e800000000",
+        "sceneNum": "20",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 98,
+        "name": "Ozean",
+        "sceneData": "2346460200f003e803e80000000046460200dc02bc03e800000000",
+        "sceneNum": "23",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 99,
+        "name": "Sonnenblume",
+        "sceneData": "244646020028032003e800000000464602001e038403e8000000004646020014038403e800000000",
+        "sceneNum": "24",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 100,
+        "name": "Wald",
+        "sceneData": "25464601007803e803e800000000464602006e0320025800000000464602005a038403e800000000",
+        "sceneNum": "25",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 103,
+        "name": "Mediterran",
+        "sceneData": "29646401000003e803e80000000064640100f003e803e800000000646402007803e803e800000000646402003d03e803e800000000",
+        "sceneNum": "29",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 104,
+        "name": "Französisch",
+        "sceneData": "30323201015e01f403e800000000323202003201f403e80000000032320200a001f403e800000000",
+        "sceneNum": "30",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 105,
+        "name": "Amerikanisch",
+        "sceneData": "3146460100dc02bc03e800000000464602006e03200258000000004646020014038403e800000000464601012703e802ee0000000046460100000384028a00000000",
+        "sceneNum": "31",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 106,
+        "name": "Geburtstag",
+        "sceneData": "32646401003d03e803e800000000646401007803e803e8000000005a5a01011303e803e8000000005a5a0100ae03e803e800000000646401003201f403e800000000646401000003e803e800000000",
+        "sceneNum": "32",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 107,
+        "name": "Hochzeit",
+        "sceneData": "33323202015e01f403e800000000323202011303e803e800000000",
+        "sceneNum": "33",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 108,
+        "name": "Christmas",
+        "sceneData": "345a5a0100f003e803e8000000005a5a01003d03e803e800000000464601000003e803e8000000005a5a0100ae03e803e8000000005a5a01011303e803e800000000464601007803e803e800000000",
+        "sceneNum": "34",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 109,
+        "name": "Party",
+        "sceneData": "35505002000003e803e80000000046460200f003e803e800000000",
+        "sceneNum": "35",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 110,
+        "name": "Orient",
+        "sceneData": "36464602000003e803e800000000464602003d03e803e800000000464602011303e803e80000000046460200f003e803e800000000464602007803e803e800000000",
+        "sceneNum": "36",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 111,
+        "name": "Farbenfest",
+        "sceneData": "37464601011303e803e800000000464602000003e803e800000000464602003d03e803e8000000004646010154032003e8000000004646010140032003e800000000464601001e02ee03e800000000",
+        "sceneNum": "37",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 112,
+        "name": "1. August",
+        "sceneData": "385a5a020014006403e800000000464602000003e803e800000000",
+        "sceneNum": "38",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 113,
+        "name": "Ostern",
+        "sceneData": "395a5a020014006403e800000000464602000003e803e800000000323202015e01f403e800000000464602011303e803e800000000",
+        "sceneNum": "39",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 114,
+        "name": "Halloween",
+        "sceneData": "40464601011303e803e800000000464601001e03e803e800000000",
+        "sceneNum": "40",
+        "plateKey": "LIGHT_SCENE_PLATE_HOLIDAY_ACCOMPANY",
+        "plateName": "Holidays"
+      },
+      {
+        "id": 101,
+        "name": "Abendrot",
+        "sceneData": "26464602000a038403e800000000464602000003e803e800000000",
+        "sceneNum": "26",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 102,
+        "name": "Traum",
+        "sceneData": "284646020104032003e800000000464602011802bc03e800000000464602011303e803e800000000",
+        "sceneNum": "28",
+        "plateKey": "LIGHT_SCENE_PLATE_THEME_MOOD",
+        "plateName": "Themes"
+      },
+      {
+        "id": 127,
+        "name": "Erholung",
+        "sceneData": "030e0d0000000000000001f401f4",
+        "sceneNum": "03",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 85,
+        "name": "Schlaflicht",
+        "sceneData": "08000000001e0320012c00000000",
+        "sceneNum": "08",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 86,
+        "name": "Knospe",
+        "sceneData": "09000000001e025803e800000000",
+        "sceneNum": "09",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 87,
+        "name": "Brise",
+        "sceneData": "1000000000b4006403e800000000",
+        "sceneNum": "10",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 88,
+        "name": "Herbst",
+        "sceneData": "11000000000f019003e800000000",
+        "sceneNum": "11",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 89,
+        "name": "Gemütlich",
+        "sceneData": "12000000000a025803e800000000",
+        "sceneNum": "12",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 90,
+        "name": "Korallrot",
+        "sceneData": "13000000000a02bc03e800000000",
+        "sceneNum": "13",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 91,
+        "name": "Vitalität",
+        "sceneData": "14000000001902ee03e800000000",
+        "sceneNum": "14",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 92,
+        "name": "Mild",
+        "sceneData": "15000000001e025803e800000000",
+        "sceneNum": "15",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 93,
+        "name": "Gras",
+        "sceneData": "16000000007803e803e800000000",
+        "sceneNum": "16",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 94,
+        "name": "Meer",
+        "sceneData": "1700000000b403e802bc00000000",
+        "sceneNum": "17",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 95,
+        "name": "Frisch",
+        "sceneData": "1800000000dc004603e800000000",
+        "sceneNum": "18",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 96,
+        "name": "Lavendel",
+        "sceneData": "19000000011303e803e800000000",
+        "sceneNum": "19",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 116,
+        "name": "Warm",
+        "sceneData": "000e0d0000000000000000c80000",
+        "sceneNum": "00",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 120,
+        "name": "Lesen",
+        "sceneData": "010e0d0000000000000003e801f4",
+        "sceneNum": "01",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      },
+      {
+        "id": 123,
+        "name": "Arbeiten",
+        "sceneData": "020e0d0000000000000003e803e8",
+        "sceneNum": "02",
+        "plateKey": "LIGHT_SCENE_PLATE_WARM_LIFE",
+        "plateName": "Warm Life"
+      }
+    ]
+  }
+]
