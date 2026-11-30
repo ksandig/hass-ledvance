@@ -53,15 +53,25 @@ class SceneStorage:
         self._backend = backend
         self._lock = asyncio.Lock()
         self._loaded = False
+        self._closed = False
         self._users: dict[str, UserScene] = {}
         self._catalogs: dict[str, tuple[Preset, ...]] = {}
 
     def _require_loaded(self) -> None:
         if not self._loaded:
             raise RuntimeError("scene storage has not been loaded")
+        if self._closed:
+            raise RuntimeError("scene storage is closed")
+
+    async def async_close(self) -> None:
+        """Drain writes before a replacement coordinator loads the same file."""
+        async with self._lock:
+            self._closed = True
 
     async def async_load(self) -> None:
         async with self._lock:
+            if self._closed:
+                raise RuntimeError("scene storage is closed")
             if self._loaded:
                 return
             raw = await self._backend.async_load()
@@ -108,7 +118,13 @@ class SceneStorage:
                 for device_id, presets in catalogs.items()
             },
         }
-        await self._backend.async_save(data)
+        task = asyncio.create_task(self._backend.async_save(data))
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            await task
+            self._users, self._catalogs = users, catalogs
+            raise
         self._users, self._catalogs = users, catalogs
 
     async def async_create(self, name: str, payload: str, *, imported: bool = False) -> UserScene:
