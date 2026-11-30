@@ -36,7 +36,8 @@ The integration was developed around the tested LEDVANCE SMART+ Neon Flex; broad
 2. Add `https://github.com/ksandig/hass-ledvance` with the category **Integration**.
 3. Install a published release of HASS Ledvance from this repository.
 4. Restart Home Assistant.
-5. For a new installation, add **Ledvance / Tuya** via Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region.
+5. After installing or updating, reload the Home Assistant frontend (on Windows/Linux browsers, press `Ctrl+F5`). If configuration dialogs still show old text or missing menu labels, clear the site cache or reopen the mobile app.
+6. For a new installation, add **Ledvance / Tuya** via Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region.
 
 For an existing installation of the original integration, first make a Home Assistant backup. Both repositories use the same domain (`hass_ledvance`) and must not be installed over each other concurrently. Change the HACS installation source carefully, keeping the existing integration configuration entry; do not delete the entry just to migrate repositories. Verify entity IDs, device/area assignments and operation after the restart. The HACS migration is a release acceptance test.
 
