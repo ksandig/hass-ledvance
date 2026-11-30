@@ -1,0 +1,34 @@
+"""Scene command construction for the verified scene_data wire format."""
+from __future__ import annotations
+
+from .scene_codec import decode_scene, encode_scene
+from .scene_validator import is_valid_scene
+
+
+def build_scene_command(device, payload: str) -> dict:
+    """Use schema-derived DPS, never assume all lights use DP25.
+
+    Only the observed scene_data format is supported; scene_data_v2
+    must not be assumed compatible without device-specific evidence.
+    """
+    scene = decode_scene(payload)
+    if not is_valid_scene(scene):
+        raise ValueError("unsupported scene values")
+    if device.device_type != "light":
+        raise ValueError("device is not a light")
+    mapping = device.dps_map
+    codes = ("switch_led", "work_mode", "scene_data")
+    if any(not mapping.get(code) for code in codes):
+        raise ValueError("device does not support verified scene format")
+    ids = tuple(str(mapping[code]) for code in codes)
+    if len(set(ids)) != 3:
+        raise ValueError("invalid scene DPS mapping")
+    schema = {row.get("code"): row for row in device.schema if isinstance(row, dict)}
+    for code in codes:
+        row = schema.get(code, {})
+        if str(row.get("mode", "")).lower() not in ("rw", "wo"):
+            raise ValueError(f"{code} is not writable")
+    mode_values = schema["work_mode"].get("property", {}).get("range")
+    if not isinstance(mode_values, list) or "scene" not in mode_values:
+        raise ValueError("device does not advertise scene mode")
+    return dict(zip(ids, (True, "scene", encode_scene(scene))))
