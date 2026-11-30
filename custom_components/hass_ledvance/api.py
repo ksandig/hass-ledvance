@@ -6,6 +6,7 @@ import hashlib
 import hmac
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -27,7 +28,6 @@ _LOGGER = logging.getLogger(__name__)
 
 API_VERSION_FOR_ACTION: dict[str, str] = {
     "tuya.m.device.sub.list": "1.1",
-    "tuya.m.location.room.list": "2.0",
 }
 DEFAULT_API_VERSION = "1.0"
 
@@ -41,7 +41,7 @@ class DeviceInfo:
     name: str
     product_id: str
     is_online: bool
-    local_key: str
+    local_key: str = field(repr=False)
     mac: str
     schema: list       # parsed schema list
     dps: dict          # current DPS state dict (str keys)
@@ -77,6 +77,8 @@ class TuyaAPI:
         self.session = requests.Session()
         self.sid: str | None = None
         self.refresh_token: str = ""
+        self._room_maps: dict[str, dict[str, str]] = {}
+        self.rate_limit_events = 0
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -135,15 +137,24 @@ class TuyaAPI:
 
         for rate_attempt in range(1, 4):
             try:
+                started = time.monotonic()
                 response = self.session.post(
                     self._endpoint, params=params, data=data, headers=headers, timeout=15
                 )
                 result = self._handle(
                     response.json(), options.get("action", ""), api_version
                 )
-                _LOGGER.debug("API %s → %s", options.get("action"), result)
+                # Allowlisted metadata only: never log raw cloud payloads.
+                _LOGGER.debug(
+                    "API %s v=%s succeeded in %.3fs (result=%s)",
+                    options.get("action"), api_version,
+                    time.monotonic() - started,
+                    f"list[{len(result)}]" if isinstance(result, list)
+                    else "dict" if isinstance(result, dict) else type(result).__name__,
+                )
                 return result
             except TooManyRequests:
+                self.rate_limit_events += 1
                 if rate_attempt == 3:
                     raise
                 wait = 10.0 * rate_attempt
@@ -165,7 +176,7 @@ class TuyaAPI:
                     return self._api(options, post_data, requires_sid, True)
                 raise
             except requests.RequestException as exc:
-                raise CannotConnect(str(exc)) from exc
+                raise CannotConnect(f"Cloud request failed ({type(exc).__name__})") from None
         raise AssertionError("unreachable")
 
     def _sign(self, data: dict) -> str:
@@ -197,18 +208,23 @@ class TuyaAPI:
     def _handle(self, result: dict, action: str = "", api_version: str = "") -> dict | list:
         if result.get("success"):
             return result["result"]
-        error_code = result.get("errorCode", "")
+        raw_code = result.get("errorCode", "")
+        error_code = (
+            raw_code if isinstance(raw_code, str)
+            and re.fullmatch(r"[A-Z][A-Z0-9_]{0,79}", raw_code)
+            else "UNKNOWN"
+        )
         if error_code == "USER_SESSION_INVALID":
             raise InvalidUserSession
         if error_code == "USER_PASSWD_WRONG":
             raise InvalidAuthentication
         if error_code == "REQUEST_TOO_FREQUENTLY_PLEASE_TRY_AGAIN_LATER":
-            raise TooManyRequests(result.get("errorMsg", "Rate limited"))
+            raise TooManyRequests("Rate limited")
         _LOGGER.error(
-            "API error %s: %s (action=%s v=%s)",
-            error_code, result.get("errorMsg"), action, api_version,
+            "API error %s (action=%s v=%s)",
+            error_code, action, api_version,
         )
-        raise ValueError(f"API error: {error_code} — {result.get('errorMsg')}")
+        raise ValueError(f"API error: {error_code}")
 
     def _enc_password(self, public_key: str, exponent: str, password: str) -> str:
         key = new_textbook_rsa(RSA.construct((int(public_key), int(exponent))))
@@ -234,7 +250,7 @@ class TuyaAPI:
                 self._refresh_session()
                 return
             except Exception as exc:  # noqa: BLE001
-                _LOGGER.debug("Refresh token exchange failed (%s) — falling back to full login", exc)
+                _LOGGER.debug("Refresh token exchange failed (%s) — falling back to full login", type(exc).__name__)
                 self.refresh_token = ""
 
         for attempt in range(1, _retries + 1):
@@ -265,7 +281,7 @@ class TuyaAPI:
         new_refresh = result.get("refreshToken", self.refresh_token) if isinstance(result, dict) else self.refresh_token
         self.sid = new_sid
         self.refresh_token = new_refresh
-        _LOGGER.debug("Session refreshed silently, SID: %s…", self.sid[:8])
+        _LOGGER.debug("Session refreshed silently")
         if self._on_tokens_updated and self.sid:
             self._on_tokens_updated(self.sid, self.refresh_token)
 
@@ -294,28 +310,43 @@ class TuyaAPI:
         )
         self.sid = login_info["sid"]
         self.refresh_token = login_info.get("refreshToken", "")
-        _LOGGER.debug("Logged in, SID: %s…", self.sid[:8] if self.sid else "None")
+        _LOGGER.debug("Logged in successfully")
         if self._on_tokens_updated and self.sid:
             self._on_tokens_updated(self.sid, self.refresh_token)
         elif self._on_sid_updated and self.sid:
             self._on_sid_updated(self.sid)
 
     def groups(self) -> list[dict]:
-        """Return the list of location/group dicts."""
-        return self._api({"action": "tuya.m.location.list"})  # type: ignore[return-value]
+        """Return locations and cache their embedded room lists."""
+        result = self._api({"action": "tuya.m.location.list"})
+        room_maps: dict[str, dict[str, str]] = {}
+        if isinstance(result, list):
+            for group in result:
+                if not isinstance(group, dict):
+                    continue
+                group_id = group.get("id", group.get("groupId"))
+                if group_id is None:
+                    continue
+                rooms = group.get("rooms")
+                mapping: dict[str, str] = {}
+                if isinstance(rooms, list):
+                    for room in rooms:
+                        if not isinstance(room, dict):
+                            continue
+                        room_id = room.get("roomId", room.get("id"))
+                        name = room.get("name")
+                        if room_id is not None and isinstance(name, str) and name:
+                            mapping[str(room_id)] = name
+                room_maps[str(group_id)] = mapping
+                alias = group.get("groupId")
+                if alias is not None:
+                    room_maps[str(alias)] = mapping
+            self._room_maps = room_maps
+        return result  # type: ignore[return-value]
 
     def rooms(self, group_id: str) -> dict[str, str]:
-        """Return {roomId: roomName} for a location. Empty dict on failure."""
-        try:
-            raw = self._api({"action": "tuya.m.location.room.list", "gid": group_id})
-            return {
-                str(room["roomId"]): room["name"]
-                for room in (raw or [])  # type: ignore[union-attr]
-                if "roomId" in room and "name" in room
-            }
-        except Exception:  # noqa: BLE001
-            _LOGGER.debug("Could not fetch room list for group %s", group_id)
-            return {}
+        """Return rooms from the most recent successful location listing."""
+        return dict(self._room_maps.get(str(group_id), {}))
 
     def devices(self, group_id: str) -> list[DeviceInfo]:
         """Return all devices in a group, with room names attached."""
@@ -344,7 +375,7 @@ class TuyaAPI:
                 info.room_name = dev_room.get(dev_id, "")
                 result.append(info)
             except Exception as exc:  # noqa: BLE001
-                _LOGGER.warning("Skipping device %s: %s", dev_id, exc)
+                _LOGGER.warning("Skipping device %s: %s", dev_id, type(exc).__name__)
         return result
 
     def _device_info(self, device_id: str) -> DeviceInfo:

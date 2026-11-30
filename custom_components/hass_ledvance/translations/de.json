@@ -1,0 +1,64 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Mit LEDVANCE / Tuya verbinden",
+        "description": "Gib die Zugangsdaten deines LEDVANCE-Kontos (oder eines kompatiblen Tuya-OEM-Kontos) ein. Geräte werden automatisch erkannt.",
+        "data": {
+          "email": "E-Mail-Adresse",
+          "password": "Passwort",
+          "region": "Region"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Tuya-Cloud nicht erreichbar. Prüfe die Internetverbindung.",
+      "invalid_auth": "E-Mail-Adresse oder Passwort ungültig.",
+      "unknown": "Unerwarteter Fehler. Prüfe das Home-Assistant-Protokoll."
+    },
+    "abort": {
+      "already_configured": "Dieses Konto ist bereits eingerichtet."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Betriebsmodus",
+        "description": "Nur LAN benötigt bereits initialisierte Gerätedaten. Die Integration wird beim Speichern neu geladen.",
+        "data": {
+          "connection_mode": "Betriebsmodus"
+        }
+      },
+      "cloud_polling": {
+        "title": "Cloud-Statusintervall",
+        "description": "Häufigere Abfragen erkennen externe Änderungen schneller, erhöhen aber die API-Last. Bei Rate-Limits wird das Intervall automatisch verlängert.",
+        "data": {
+          "cloud_poll_interval": "Cloud-Statusintervall"
+        }
+      }
+    },
+    "error": {
+      "invalid_mode": "Ungültiger Betriebsmodus.",
+      "lan_cache_missing": "Lokale Gerätedaten fehlen oder konnten nicht gespeichert werden. Zuerst Hybrid verwenden.",
+      "invalid_poll_interval": "Ungültiges Statusintervall."
+    }
+  },
+  "selector": {
+    "connection_mode": {
+      "options": {
+        "hybrid": "Hybrid (LAN bevorzugt)",
+        "lan_only": "Nur LAN",
+        "cloud_only": "Nur Cloud"
+      }
+    },
+    "cloud_poll_interval": {
+      "options": {
+        "1": "1 Sekunde",
+        "2": "2 Sekunden",
+        "5": "5 Sekunden",
+        "10": "10 Sekunden",
+        "15": "15 Sekunden"
+      }
+    }
+  }
+}
