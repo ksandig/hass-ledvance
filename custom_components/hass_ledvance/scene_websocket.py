@@ -6,7 +6,8 @@ from dataclasses import asdict
 import voluptuous as vol
 from homeassistant.components import websocket_api
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import entity_registry as er
+from homeassistant.auth.permissions.const import POLICY_READ, POLICY_CONTROL
+from .scene_permissions import entity_id_for, can_access_device, can_manage_shared_scenes
 
 from .const import DOMAIN, MODE_LAN_ONLY
 from .scene_codec import Scene, SceneBlock, decode_scene, encode_scene
@@ -44,36 +45,27 @@ def _supports_scene(device) -> bool:
     return True
 
 
-@callback
-def _authorized(connection, msg: dict) -> bool:
-    if connection.user.is_admin:
-        return True
-    connection.send_error(msg["id"], "unauthorized", "Administrator access required")
-    return False
-
-
 @websocket_api.websocket_command({vol.Required("type"): f"{_PREFIX}/devices"})
 @callback
 def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
-    if not _authorized(connection, msg):
-        return
-    registry = er.async_get(hass)
     devices = []
     for entry_id, coordinator in hass.data.get(DOMAIN, {}).items():
         if coordinator._stopping:
             continue
         for device_id, device in (coordinator.data or {}).items():
-            if not _supports_scene(device):
+            if not _supports_scene(device) or not can_access_device(hass, connection.user, entry_id, device_id, POLICY_READ):
                 continue
             devices.append({
                 "entry_id": entry_id,
                 "device_id": device_id,
-                "entity_id": registry.async_get_entity_id("light", DOMAIN, f"{entry_id}_{device_id}"),
+                "entity_id": entity_id_for(hass, entry_id, device_id),
                 "name": device.name,
                 "available": device.is_online,
                 "mode": coordinator.mode,
                 "storage_available": coordinator.scene_storage is not None,
-                "cloud_refresh_allowed": coordinator.mode != MODE_LAN_ONLY,
+                "cloud_refresh_allowed": coordinator.mode != MODE_LAN_ONLY and can_access_device(hass, connection.user, entry_id, device_id, POLICY_CONTROL),
+                "can_control": can_access_device(hass, connection.user, entry_id, device_id, POLICY_CONTROL),
+                "can_manage_scenes": can_manage_shared_scenes(hass, connection.user, entry_id, coordinator),
             })
     connection.send_result(msg["id"], {"version": VERSION, "devices": devices})
 
@@ -85,7 +77,8 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
 })
 @callback
 def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
-    if not _authorized(connection, msg):
+    if not can_access_device(hass, connection.user, msg["entry_id"], msg["device_id"], POLICY_READ):
+        connection.send_error(msg["id"], "unauthorized", "Light read permission required")
         return
     coordinator = hass.data.get(DOMAIN, {}).get(msg["entry_id"])
     if coordinator is None or coordinator._stopping:
@@ -99,7 +92,7 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
     if storage is None:
         connection.send_error(msg["id"], "storage_unavailable", "Scene storage unavailable")
         return
-    effects = scene_effects(storage, device.device_id, get_enum_range(device.schema, "work_mode"))
+    effects = scene_effects(storage, device.device_id, [m for m in get_enum_range(device.schema, "work_mode") if m not in ("white", "colour")])
     effect_names = {effect.id: name for name, effect in effects.items()}
     scenes = [
         {"id": p.id, "name": p.name, "source": "tuya", "category": p.category,
@@ -121,6 +114,8 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
             pass
     connection.send_result(msg["id"], {
         "version": VERSION, "scenes": scenes,
+        "can_control": can_access_device(hass, connection.user, msg["entry_id"], msg["device_id"], POLICY_CONTROL),
+        "can_manage_scenes": can_manage_shared_scenes(hass, connection.user, msg["entry_id"], coordinator),
         "current": current, "work_mode": mode,
         "active_effect": active_effect(raw, effects) if mode == "scene" else None,
         "is_on": device.dps.get(str(mapping["switch_led"])),
@@ -133,8 +128,6 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
 })
 @callback
 def ws_decode(hass: HomeAssistant, connection, msg: dict) -> None:
-    if not _authorized(connection, msg):
-        return
     try:
         result = _describe(msg["payload"])
     except ValueError as exc:
@@ -150,8 +143,6 @@ def ws_decode(hass: HomeAssistant, connection, msg: dict) -> None:
 })
 @callback
 def ws_encode(hass: HomeAssistant, connection, msg: dict) -> None:
-    if not _authorized(connection, msg):
-        return
     try:
         scene = Scene(msg["header"], tuple(SceneBlock(**b) for b in msg["blocks"]))
         result = _describe(encode_scene(scene))
