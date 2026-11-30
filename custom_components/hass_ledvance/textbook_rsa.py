@@ -28,7 +28,6 @@
 from Crypto.Signature.pss import MGF1
 import Crypto.Hash.SHA1
 
-from Crypto.Util.py3compat import _copy_bytes
 from Crypto.Util.number import bytes_to_long, long_to_bytes
 from Crypto import Random
 
@@ -47,7 +46,7 @@ class TextBookRSA:
         else:
             self._mgf = lambda x, y: MGF1(x, y, self._hashObj)
 
-        self._label = _copy_bytes(None, None, label)
+        self._label = bytes(label)
         self._randfunc = randfunc
 
     def can_encrypt(self):
