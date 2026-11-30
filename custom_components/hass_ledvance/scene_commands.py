@@ -16,6 +16,12 @@ def build_scene_command(device, payload: str) -> dict:
     scene = decode_scene(payload)
     if not is_valid_scene(scene):
         raise ValueError("unsupported scene values")
+    ids = scene_dps_ids(device)
+    return dict(zip(ids, (True, "scene", encode_scene(scene))))
+
+
+def scene_dps_ids(device) -> tuple[str, str, str]:
+    """Validate schema support consistently across all scene entry points."""
     if device.device_type != "light":
         raise ValueError("device is not a light")
     mapping = device.dps_map
@@ -23,7 +29,7 @@ def build_scene_command(device, payload: str) -> dict:
     if any(not mapping.get(code) for code in codes):
         raise ValueError("device does not support verified scene format")
     ids = tuple(str(mapping[code]) for code in codes)
-    if len(set(ids)) != 3:
+    if len(set(ids)) != 3 or any(not dp.isascii() or not dp.isdigit() or not 1 <= int(dp) <= 255 for dp in ids):
         raise ValueError("invalid scene DPS mapping")
     schema = {row.get("code"): row for row in device.schema if isinstance(row, dict)}
     for code in codes:
@@ -36,4 +42,13 @@ def build_scene_command(device, payload: str) -> dict:
     mode_values = prop.get("range") if isinstance(prop, dict) else None
     if not isinstance(mode_values, list) or "scene" not in mode_values:
         raise ValueError("device does not advertise scene mode")
-    return dict(zip(ids, (True, "scene", encode_scene(scene))))
+    return ids
+
+
+
+def supports_scene(device) -> bool:
+    try:
+        scene_dps_ids(device)
+    except ValueError:
+        return False
+    return True
