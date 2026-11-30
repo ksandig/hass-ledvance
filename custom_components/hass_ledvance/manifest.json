@@ -5,7 +5,7 @@
     "@ksandig"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["websocket_api"],
   "documentation": "https://github.com/ksandig/hass-ledvance",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ksandig/hass-ledvance/issues",
