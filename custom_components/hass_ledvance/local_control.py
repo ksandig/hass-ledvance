@@ -1,6 +1,7 @@
 """Local device control via tinytuya with cloud fallback."""
 from __future__ import annotations
 
+import asyncio
 import logging
 import re
 import threading
@@ -25,6 +26,7 @@ async def async_send_command(
     dps_dict: dict,
     io_lock: threading.Lock,
     *, allow_cloud: bool = True, allow_lan: bool = True,
+    cloud_io_lock: asyncio.Lock | None = None,
 ) -> str | bool:
     """Send a DPS command, trying local first and falling back to cloud.
 
@@ -72,12 +74,16 @@ async def async_send_command(
 
     # Cloud fallback
     try:
-        accepted = await hass.async_add_executor_job(
-            api.set_dps,
-            device.device_id,
-            device.gateway_id,
-            dps_dict,
-        )
+        async def send_cloud():
+            return await hass.async_add_executor_job(
+                api.set_dps, device.device_id, device.gateway_id, dps_dict,
+            )
+
+        if cloud_io_lock is None:
+            accepted = await send_cloud()
+        else:
+            async with cloud_io_lock:
+                accepted = await send_cloud()
         if not accepted:
             return False
         _LOGGER.debug(

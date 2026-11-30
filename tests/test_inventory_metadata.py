@@ -1,12 +1,16 @@
 """Manual inventory synchronization must not overwrite live device state."""
 from dataclasses import replace
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from homeassistant.exceptions import HomeAssistantError
 
 from custom_components.hass_ledvance.api import DeviceInfo
+from custom_components.hass_ledvance.exceptions import CannotConnect
 from custom_components.hass_ledvance.const import MODE_CLOUD_ONLY, MODE_HYBRID, MODE_LAN_ONLY
 from custom_components.hass_ledvance.coordinator import (
     CoordinatorDeviceData,
+    LedvanceTuyaCoordinator,
     merge_inventory_metadata,
 )
 
@@ -122,3 +126,97 @@ def test_changed_schema_rebuilds_dps_mapping():
     )
     assert result["one"].dps_map == {"switch": "7"}
     assert result["one"].device_type == "switch"
+
+
+@pytest.fixture
+def sync_coordinator(hass):
+    api = MagicMock()
+    api.rate_limit_events = 0
+    coordinator = LedvanceTuyaCoordinator(hass, api, "test-entry", mode=MODE_LAN_ONLY)
+    coordinator.data = {"one": _known(), "missing": _known("missing")}
+    coordinator._saved_devices = dict(coordinator.data)
+    coordinator._startup_pending = False
+    coordinator._store = MagicMock()
+    coordinator._store.async_save = AsyncMock()
+    return coordinator
+
+
+async def test_manual_sync_saves_metadata_without_publishing_live_state(sync_coordinator):
+    c = sync_coordinator
+    c.api.device_inventory.return_value = {"one": _cloud(), "new": _cloud("new")}
+    old_data = c.data
+    result = await c.async_sync_device_inventory()
+    assert result == {"added": 1, "refreshed": 1, "retained": 1}
+    c.api.device_inventory.assert_called_once_with()
+    c._store.async_save.assert_awaited_once()
+    payload = c._store.async_save.await_args.args[0]["devices"]
+    assert set(payload) == {"one", "new", "missing"}
+    assert payload["one"]["local_key"] == "new-key"
+    assert payload["one"]["dps"] == {}
+    assert payload["one"]["is_online"] is False
+    assert "dps_seen" not in payload["one"]
+    assert c.data is old_data
+    assert c.data["one"].local_key == "old-key"
+    assert c.mode == MODE_LAN_ONLY
+    assert c._sync_pending_reload
+
+
+async def test_stale_cache_write_cannot_overwrite_staged_inventory(sync_coordinator):
+    c = sync_coordinator
+    c.api.device_inventory.return_value = {"new": _cloud("new")}
+    await c.async_sync_device_inventory()
+    assert not await c._async_save_device_cache(c.data)
+    assert await c._async_update_data() is c.data
+    c._store.async_save.assert_awaited_once()
+    with pytest.raises(HomeAssistantError):
+        await c.async_sync_device_inventory()
+    c.api.device_inventory.assert_called_once_with()
+
+
+async def test_failed_inventory_leaves_cache_untouched(sync_coordinator):
+    c = sync_coordinator
+    old_saved = c._saved_devices
+    c.api.device_inventory.side_effect = CannotConnect("test")
+    with pytest.raises(CannotConnect):
+        await c.async_sync_device_inventory()
+    assert c._saved_devices is old_saved
+    assert not c._sync_pending_reload
+    c._store.async_save.assert_not_awaited()
+
+
+async def test_invalid_metadata_does_not_write_cache(sync_coordinator):
+    c = sync_coordinator
+    c.api.device_inventory.return_value = {"one": _cloud(schema=[])}
+    with pytest.raises(ValueError):
+        await c.async_sync_device_inventory()
+    assert not c._sync_pending_reload
+    c._store.async_save.assert_not_awaited()
+
+
+async def test_storage_failure_leaves_previous_inventory_active(sync_coordinator):
+    c = sync_coordinator
+    old_saved = c._saved_devices
+    old_data = c.data
+    c.api.device_inventory.return_value = {"new": _cloud("new")}
+    c._store.async_save.side_effect = OSError("test")
+    with pytest.raises(HomeAssistantError):
+        await c.async_sync_device_inventory()
+    assert c.data is old_data
+    assert c._saved_devices is old_saved
+    assert not c._sync_pending_reload
+    assert c._saved_payload is None
+
+
+async def test_lan_only_periodic_update_never_fetches_inventory(sync_coordinator):
+    c = sync_coordinator
+    assert await c._async_update_data() is c.data
+    c.api.device_inventory.assert_not_called()
+    c._store.async_save.assert_not_awaited()
+
+
+async def test_stopping_integration_rejects_explicit_sync(sync_coordinator):
+    c = sync_coordinator
+    c._stopping = True
+    with pytest.raises(HomeAssistantError):
+        await c.async_sync_device_inventory()
+    c.api.device_inventory.assert_not_called()
