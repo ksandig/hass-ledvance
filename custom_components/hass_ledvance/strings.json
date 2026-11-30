@@ -23,6 +23,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "Configure LEDVANCE",
+        "menu_options": {
+          "operating_mode": "Configure operating mode",
+          "sync_devices": "Synchronize devices"
+        }
+      },
+      "operating_mode": {
         "title": "Operating mode",
         "description": "LAN-only requires initialized device metadata. Saving reloads the integration.",
         "data": {
@@ -35,12 +42,25 @@
         "data": {
           "cloud_poll_interval": "Cloud status interval"
         }
+      },
+      "sync_devices": {
+        "title": "Synchronize devices",
+        "description": "Submitting this form makes a one-time request to the LEDVANCE cloud. New devices are added, existing metadata refreshed, and missing devices retained. The operating mode remains unchanged. The integration is then reloaded."
       }
     },
     "error": {
       "invalid_mode": "Invalid operating mode.",
       "lan_cache_missing": "Local device metadata is missing or could not be saved. Use Hybrid first.",
-      "invalid_poll_interval": "Invalid status interval."
+      "invalid_poll_interval": "Invalid status interval.",
+      "sync_not_loaded": "The integration is not loaded.",
+      "sync_invalid_auth": "Authentication failed.",
+      "sync_cannot_connect": "Cloud unavailable or device inventory incomplete.",
+      "sync_rate_limited": "Cloud rate limit reached. Try again later.",
+      "sync_failed": "Device synchronization failed. Check the logs; an incomplete inventory has not replaced the existing device inventory."
+    },
+    "abort": {
+      "sync_complete": "Device synchronization completed. Added: {added}, refreshed: {refreshed}, retained: {retained}. The integration has been reloaded.",
+      "sync_reload_failed": "Device metadata saved (added: {added}, refreshed: {refreshed}, retained: {retained}), but reload failed. Please reload the integration manually."
     }
   },
   "selector": {
