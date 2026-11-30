@@ -6,17 +6,25 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
 from .api import TuyaAPI
 from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
 from .scene_services import async_register_scene_services, async_unregister_scene_services
+from .scene_websocket import async_register_scene_websocket
 
 _LOGGER = logging.getLogger(__name__)
 _CONF_SID = "_sid"
 _CONF_REFRESH_TOKEN = "_refresh_token"
 LedvanceTuyaConfigEntry = ConfigEntry[LedvanceTuyaCoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the domain WebSocket API once per HA lifetime."""
+    async_register_scene_websocket(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry) -> bool:
