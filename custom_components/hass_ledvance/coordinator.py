@@ -94,6 +94,60 @@ def _merge_lan_state(dev: CoordinatorDeviceData, observed: dict | None,
 DevicesData = dict[str, CoordinatorDeviceData]  # keyed by device_id
 
 
+
+def merge_inventory_metadata(
+    known: DevicesData, inventory: dict[str, CloudDeviceInfo], *, mode: str,
+) -> DevicesData:
+    """Build a metadata-only cache snapshot without mutating live device data.
+
+    Cloud inventory is not a LAN state observation. Keep missing devices and
+    last known LAN addresses/protocol versions; never use cloud pv for LAN.
+    Validate the entire incoming inventory before it can be persisted.
+    """
+    if mode not in CONNECTION_MODES:
+        raise ValueError("Unsupported connection mode")
+
+    merged = {
+        key: replace(dev, dps={}, is_online=False, lan_reachable=False, dps_seen={})
+        for key, dev in known.items()
+    }
+    for key, info in inventory.items():
+        previous = merged.get(key)
+        if key != info.dev_id or not key or not info.name or not info.gateway_id:
+            raise ValueError("Invalid cloud device identity")
+        if not isinstance(info.schema, list) or not info.schema or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("code"), str)
+            or not item["code"]
+            for item in info.schema
+        ):
+            raise ValueError("Incomplete cloud device schema")
+
+        local_key = info.local_key or (previous.local_key if previous else "")
+        if mode == MODE_LAN_ONLY and not local_key:
+            raise ValueError("Local key missing for LAN-only device")
+        product_id = info.product_id or (previous.product_id if previous else "")
+        merged[key] = CoordinatorDeviceData(
+            device_id=key,
+            gateway_id=info.gateway_id,
+            name=info.name,
+            product_id=product_id,
+            device_type=detect_device_type(info.schema, product_id),
+            schema=info.schema,
+            dps_map=get_dps_map(info.schema),
+            dps={},
+            local_key=local_key,
+            mac=info.mac or (previous.mac if previous else ""),
+            is_online=False,
+            ip=info.ip or (previous.ip if previous else None),
+            lan_ip=previous.lan_ip if previous else None,
+            version=previous.version if previous else None,
+            fw_version=info.fw_version or (previous.fw_version if previous else None),
+            room_name=info.room_name,
+        )
+    return merged
+
+
 def build_device_info(dev: CoordinatorDeviceData) -> DeviceInfo:
     """Build a HA DeviceInfo for a Ledvance/Tuya device.
 
@@ -134,6 +188,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self._cloud_clean_cycles = 0
         self._stopping = False
         self._cloud_io_lock = asyncio.Lock()
+        self._sync_pending_reload = False
         self._last_cloud_inventory = 0.0
         self._cloud_confirmation_tasks: set[asyncio.Task] = set()
         self._lan_scan_task: asyncio.Task | None = None
@@ -181,8 +236,36 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             return False
         return await self._async_save_device_cache(devices)
 
+    async def async_sync_device_inventory(self) -> dict[str, int]:
+        """Explicitly fetch and stage a complete inventory for the next reload.
+
+        The caller must reload this config entry after success. No live DPS or
+        entities are changed here. Normal cache writes remain blocked until
+        the reload, preventing stale snapshots from replacing the new inventory.
+        """
+        async with self._cloud_io_lock:
+            if self._stopping or self._sync_pending_reload:
+                raise HomeAssistantError("Integration is stopping or synchronization awaits reload")
+            inventory = await self.hass.async_add_executor_job(self.api.device_inventory)
+            async with self._cache_write_lock:
+                if self._stopping:
+                    raise HomeAssistantError("Integration is reloading")
+                known = {**self._saved_devices, **(self.data or {})}
+                snapshot = merge_inventory_metadata(known, inventory, mode=self.mode)
+                if not await self._async_write_device_cache(snapshot):
+                    raise HomeAssistantError("Could not save synchronized device metadata")
+                self._saved_devices = snapshot
+                self._sync_pending_reload = True
+                return {
+                    "added": len(inventory.keys() - known.keys()),
+                    "refreshed": len(inventory.keys() & known.keys()),
+                    "retained": len(known.keys() - inventory.keys()),
+                }
+
     async def _async_save_device_cache(self, devices: DevicesData) -> bool:
         async with self._cache_write_lock:
+            if self._sync_pending_reload:
+                return False
             return await self._async_write_device_cache(devices)
 
     async def _async_write_device_cache(self, devices: DevicesData) -> bool:
@@ -205,7 +288,14 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
     # ------------------------------------------------------------------
 
     async def _async_update_data(self) -> DevicesData:
-        """Fetch device states — LAN-first with cloud fallback — and keep LAN cache fresh."""
+        """Serialize inventory refreshes with explicitly requested synchronization."""
+        async with self._cloud_io_lock:
+            if self._sync_pending_reload:
+                return self.data if self.data is not None else {}
+            return await self._async_update_data_locked()
+
+    async def _async_update_data_locked(self) -> DevicesData:
+        """Fetch device states with the cloud I/O lock already held."""
         if self._stopping:
             return self.data or self._saved_devices
         if self.mode == MODE_CLOUD_ONLY:
@@ -302,13 +392,12 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         inventory = (not self._last_cloud_inventory or
                      time.monotonic() - self._last_cloud_inventory >= _CLOUD_INTERVAL)
         try:
-            async with self._cloud_io_lock:
-                if self._stopping:
-                    return known
-                if inventory:
-                    devices = await self.hass.async_add_executor_job(self._fetch_all_devices)
-                else:
-                    devices = await self.hass.async_add_executor_job(self._fetch_cloud_states, known)
+            if self._stopping:
+                return known
+            if inventory:
+                devices = await self.hass.async_add_executor_job(self._fetch_all_devices)
+            else:
+                devices = await self.hass.async_add_executor_job(self._fetch_cloud_states, known)
         except Exception as exc:
             if not known:
                 raise UpdateFailed("Cloud unavailable and no cached devices") from exc
@@ -508,7 +597,8 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                                 allow_lan=False)
                     return await async_send_command(
                         self.hass, self.api, device, dps, self._device_io_lock(device_id),
-                        allow_cloud=self.mode != MODE_LAN_ONLY)
+                        allow_cloud=self.mode != MODE_LAN_ONLY,
+                        cloud_io_lock=self._cloud_io_lock)
                 task = asyncio.create_task(send())
                 try:
                     success = await asyncio.shield(task)
@@ -900,6 +990,9 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 pass
         if self._cloud_confirmation_tasks:
             await asyncio.gather(*tuple(self._cloud_confirmation_tasks), return_exceptions=True)
+        # Explicit inventory synchronization may have been started by an options flow.
+        async with self._cloud_io_lock:
+            pass
 
     def _scan_lan(self) -> dict[str, dict]:
         """Synchronous: scan LAN for Tuya devices. Returns {device_id: {ip, version}}."""

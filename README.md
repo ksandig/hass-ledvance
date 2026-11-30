@@ -16,11 +16,19 @@ Select the operating mode in the integration's configuration options. Cloud-only
 
 LAN-only mode requires successful device initialization and a usable metadata cache. Switch to Hybrid first if setup reports that the cache is missing. A cached device is not assumed to be online until its state is observed. Hybrid is **not** an internet-free mode: it can still make periodic cloud requests even while LAN is available. If a local write was attempted but its outcome is uncertain, the integration does not blindly repeat it via the cloud.
 
+## Explicit device synchronization (0.3.0)
+
+Open Settings → Devices & services → Ledvance / Tuya → Configure → **Synchronize devices**. Confirm the form to make a one-time cloud inventory request, including in LAN-only mode. Internet access from Home Assistant to the LEDVANCE cloud is required for this action.
+
+The integration adds newly reported devices, refreshes metadata and local keys, and retains devices missing from the response. It preserves device identities and known LAN addresses/protocol versions. An incomplete inventory or unsuccessful cache save does not replace the active device inventory. After saving, the integration reloads without changing the configured operating mode; a full Home Assistant restart is not required. New devices still need a working LAN connection for local control. If reload fails after saving, manually reload the integration.
+
+This action does not delete devices, change Home Assistant areas or add automatic cloud traffic to LAN-only mode.
+
 ## Device support
 
 Supported features depend on the device's reported DPS schema. The integration exposes compatible lights, switches/socket strips, diagnostic sensors, measurements, binary sensors and device-native number controls such as supported countdowns. Light control includes on/off, brightness, colour and colour temperature when reported by the device. Native scene/effect expansion is planned; not all LEDVANCE or Tuya devices and effects have been verified.
 
-The release candidate was developed around the tested LEDVANCE SMART+ Neon Flex; broader compatibility requires additional testing. This is not a general-purpose Tuya integration. Other brands and regional variants may require different endpoints or credentials and are not guaranteed to work.
+The integration was developed around the tested LEDVANCE SMART+ Neon Flex; broader compatibility requires additional testing. This is not a general-purpose Tuya integration. Other brands and regional variants may require different endpoints or credentials and are not guaranteed to work.
 
 ## Installation via HACS
 
@@ -28,7 +36,8 @@ The release candidate was developed around the tested LEDVANCE SMART+ Neon Flex;
 2. Add `https://github.com/ksandig/hass-ledvance` with the category **Integration**.
 3. Install a published release of HASS Ledvance from this repository.
 4. Restart Home Assistant.
-5. For a new installation, add **Ledvance / Tuya** via Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region.
+5. After installing or updating, reload the Home Assistant frontend (on Windows/Linux browsers, press `Ctrl+F5`). If configuration dialogs still show old text or missing menu labels, clear the site cache or reopen the mobile app.
+6. For a new installation, add **Ledvance / Tuya** via Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region.
 
 For an existing installation of the original integration, first make a Home Assistant backup. Both repositories use the same domain (`hass_ledvance`) and must not be installed over each other concurrently. Change the HACS installation source carefully, keeping the existing integration configuration entry; do not delete the entry just to migrate repositories. Verify entity IDs, device/area assignments and operation after the restart. The HACS migration is a release acceptance test.
 
@@ -38,7 +47,7 @@ Manual installation: copy `custom_components/hass_ledvance` from the chosen rele
 
 - Configure rooms and areas in Home Assistant; the integration no longer automatically matches or assigns LEDVANCE room names.
 - LAN access requires the Home Assistant host to reach the device on the local network. Check discovery, network segmentation and firewall rules if the LAN IP is missing.
-- A device reset or key change may require a new cloud inventory refresh. Explicit manual device synchronization is planned for E2; it is not part of 0.2.0.
+- A device reset, new device or key change may require a device inventory refresh. Use the explicit synchronization action described below.
 - Cloud-only does not depend on LAN discovery. LAN-only does not require the cloud during normal operation with initialized metadata.
 - Do not share HA configuration entries, device caches, account credentials, device IDs, local keys or session tokens. Diagnostic logs can include device IDs, IP addresses, names and DPS data; redact them before posting an issue. The integration stores device metadata needed for offline operation inside Home Assistant, not in this repository.
 - This project uses the existing unofficial mobile API for cloud access. Provider changes can affect initialization and cloud-dependent modes.

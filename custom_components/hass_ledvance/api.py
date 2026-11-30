@@ -348,14 +348,20 @@ class TuyaAPI:
         """Return rooms from the most recent successful location listing."""
         return dict(self._room_maps.get(str(group_id), {}))
 
-    def devices(self, group_id: str) -> list[DeviceInfo]:
-        """Return all devices in a group, with room names attached."""
+    def devices(self, group_id: str, *, strict: bool = False) -> list[DeviceInfo]:
+        """Return devices, propagating incomplete responses for explicit sync."""
         # Room list: {roomId → roomName} — best-effort, non-fatal
         room_map = self.rooms(group_id)
 
         raw_list = self._api(
             {"action": "tuya.m.my.group.device.list", "gid": group_id}
         )
+
+        if strict and (not isinstance(raw_list, list) or any(
+            not isinstance(dev, dict) or not isinstance(dev.get("devId"), str)
+            or not dev["devId"] for dev in raw_list
+        )):
+            raise CannotConnect("Invalid cloud device inventory")
 
         # Build devId → roomName from the list payload (contains roomId per device)
         dev_room: dict[str, str] = {}
@@ -372,11 +378,38 @@ class TuyaAPI:
                 continue
             try:
                 info = self._device_info(dev_id)
+                if strict and (info.dev_id != dev_id or not isinstance(info.schema, list)):
+                    raise CannotConnect("Invalid cloud device metadata")
                 info.room_name = dev_room.get(dev_id, "")
                 result.append(info)
             except Exception as exc:  # noqa: BLE001
+                if strict:
+                    raise
                 _LOGGER.warning("Skipping device %s: %s", dev_id, type(exc).__name__)
         return result
+
+    def device_inventory(self) -> dict[str, DeviceInfo]:
+        """Read a complete cloud inventory for an explicitly requested sync.
+
+        Do not return a partial inventory when any group or device fetch fails.
+        An empty but valid inventory is not an instruction to delete devices.
+        This method does not modify the HA device cache or contact the LAN.
+        """
+        if self.sid is None:
+            self.login()
+        groups = self.groups()
+        if not isinstance(groups, list):
+            raise CannotConnect("Invalid cloud group inventory")
+        inventory: dict[str, DeviceInfo] = {}
+        for group in groups:
+            if not isinstance(group, dict):
+                raise CannotConnect("Invalid cloud group metadata")
+            group_id = group.get("groupId") or group.get("locationId")
+            if not isinstance(group_id, (str, int)) or not group_id:
+                raise CannotConnect("Cloud group ID missing")
+            for info in self.devices(str(group_id), strict=True):
+                inventory[info.dev_id] = info
+        return inventory
 
     def _device_info(self, device_id: str) -> DeviceInfo:
         raw = self._api({"action": "tuya.m.device.get"}, {"devId": device_id})

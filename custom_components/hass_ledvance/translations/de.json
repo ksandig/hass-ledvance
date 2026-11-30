@@ -23,6 +23,13 @@
   "options": {
     "step": {
       "init": {
+        "title": "LEDVANCE konfigurieren",
+        "menu_options": {
+          "operating_mode": "Betriebsmodus konfigurieren",
+          "sync_devices": "Geräte synchronisieren"
+        }
+      },
+      "operating_mode": {
         "title": "Betriebsmodus",
         "description": "Nur LAN benötigt bereits initialisierte Gerätedaten. Die Integration wird beim Speichern neu geladen.",
         "data": {
@@ -35,12 +42,25 @@
         "data": {
           "cloud_poll_interval": "Cloud-Statusintervall"
         }
+      },
+      "sync_devices": {
+        "title": "Geräte synchronisieren",
+        "description": "Mit dem Absenden wird einmalig auf die LEDVANCE-Cloud zugegriffen. Neue Geräte werden hinzugefügt, vorhandene Gerätedaten aktualisiert und nicht mehr gemeldete Geräte beibehalten. Der Betriebsmodus bleibt unverändert. Anschließend wird die Integration neu geladen."
       }
     },
     "error": {
       "invalid_mode": "Ungültiger Betriebsmodus.",
       "lan_cache_missing": "Lokale Gerätedaten fehlen oder konnten nicht gespeichert werden. Zuerst Hybrid verwenden.",
-      "invalid_poll_interval": "Ungültiges Statusintervall."
+      "invalid_poll_interval": "Ungültiges Statusintervall.",
+      "sync_not_loaded": "Die Integration ist nicht geladen.",
+      "sync_invalid_auth": "Anmeldung fehlgeschlagen.",
+      "sync_cannot_connect": "Cloud nicht erreichbar oder Geräteliste unvollständig. Prüfe die Internetverbindung und versuche es mit OK erneut oder schließe den Dialog zum Abbrechen.",
+      "sync_rate_limited": "Zu viele Cloud-Abfragen. Versuche es später erneut.",
+      "sync_failed": "Gerätesynchronisation fehlgeschlagen. Prüfe das Protokoll; der bisherige Gerätebestand wurde nicht durch einen unvollständigen Abgleich ersetzt."
+    },
+    "abort": {
+      "sync_complete": "Gerätesynchronisation abgeschlossen. Neu: {added}, aktualisiert: {refreshed}, beibehalten: {retained}. Die Integration wurde neu geladen.",
+      "sync_reload_failed": "Gerätedaten gespeichert (neu: {added}, aktualisiert: {refreshed}, beibehalten: {retained}), aber Neuladen fehlgeschlagen. Bitte die Integration manuell neu laden."
     }
   },
   "selector": {

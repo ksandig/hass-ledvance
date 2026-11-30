@@ -8,6 +8,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig, SelectSelectorMode
 
 from .api import TuyaAPI
@@ -15,7 +16,7 @@ from .const import (CONF_REGION, DEFAULT_REGION, DOMAIN, REGIONS,
                     CONF_CONNECTION_MODE, CONNECTION_MODES, MODE_HYBRID, MODE_LAN_ONLY,
                     MODE_CLOUD_ONLY, CONF_CLOUD_POLL_INTERVAL, CLOUD_POLL_INTERVALS,
                     normalize_cloud_poll_interval)
-from .exceptions import CannotConnect, InvalidAuthentication
+from .exceptions import CannotConnect, InvalidAuthentication, TooManyRequests
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,9 +88,55 @@ class LedvanceTuyaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class LedvanceOptionsFlow(config_entries.OptionsFlowWithReload):
-    """Change operating mode without replacing the config entry."""
+    """Manage operating mode and explicitly synchronize device metadata."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None):
+        return self.async_show_menu(
+            step_id="init", menu_options=["operating_mode", "sync_devices"]
+        )
+
+    async def async_step_sync_devices(self, user_input: dict[str, Any] | None = None):
+        """Require explicit confirmation before accessing the cloud."""
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            coordinator = getattr(self.config_entry, "runtime_data", None)
+            if coordinator is None:
+                errors["base"] = "sync_not_loaded"
+            else:
+                try:
+                    result = await coordinator.async_sync_device_inventory()
+                except InvalidAuthentication:
+                    errors["base"] = "sync_invalid_auth"
+                except CannotConnect:
+                    errors["base"] = "sync_cannot_connect"
+                except TooManyRequests:
+                    errors["base"] = "sync_rate_limited"
+                except (ValueError, HomeAssistantError):
+                    errors["base"] = "sync_failed"
+                except Exception as exc:
+                    _LOGGER.warning("Device synchronization failed: %s", type(exc).__name__)
+                    errors["base"] = "sync_failed"
+                else:
+                    # Options are unchanged, so OptionsFlowWithReload alone
+                    # would not reload. Finish without modifying entry options.
+                    try:
+                        reloaded = await self.hass.config_entries.async_reload(
+                            self.config_entry.entry_id
+                        )
+                    except Exception as exc:
+                        _LOGGER.warning("Device synchronization reload failed: %s", type(exc).__name__)
+                        reloaded = False
+                    return self.async_abort(
+                        reason="sync_complete" if reloaded else "sync_reload_failed",
+                        description_placeholders={
+                            key: str(result[key]) for key in ("added", "refreshed", "retained")
+                        },
+                    )
+        return self.async_show_form(
+            step_id="sync_devices", data_schema=vol.Schema({}), errors=errors,
+        )
+
+    async def async_step_operating_mode(self, user_input: dict[str, Any] | None = None):
         errors = {}
         current = self.config_entry.options.get(CONF_CONNECTION_MODE, MODE_HYBRID)
         if current not in CONNECTION_MODES:
@@ -115,7 +162,7 @@ class LedvanceOptionsFlow(config_entries.OptionsFlowWithReload):
         labels = ({"hybrid": "Hybrid (LAN bevorzugt)", "lan_only": "Nur LAN", "cloud_only": "Nur Cloud"}
                   if self.hass.config.language.split("-")[0] == "de" else
                   {"hybrid": "Hybrid (LAN preferred)", "lan_only": "LAN only", "cloud_only": "Cloud only"})
-        return self.async_show_form(step_id="init", errors=errors, data_schema=vol.Schema({
+        return self.async_show_form(step_id="operating_mode", errors=errors, data_schema=vol.Schema({
             vol.Required(CONF_CONNECTION_MODE, default=current): SelectSelector(
                 SelectSelectorConfig(options=[{"value": value, "label": labels[value]} for value in CONNECTION_MODES],
                                      translation_key=CONF_CONNECTION_MODE,

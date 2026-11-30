@@ -10,9 +10,9 @@
 
 ## Milestones
 
-- E1a/E1b: local communication and operating modes; release candidate 0.2.0.
+- E1a/E1b: local communication and operating modes; released in 0.2.0.
 - E1c: cloud MQTT feasibility research archived; no production MQTT implementation.
-- E2: explicit device synchronization.
+- E2: explicit device synchronization; 0.3.0 release candidate in validation.
 - F: native scenes and effects.
 - G: sauna timer moved to a separate Home Assistant automation project.
 - H: documentation.
