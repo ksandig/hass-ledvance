@@ -247,9 +247,13 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
     async def async_refresh_scene_catalog(self, device_id: str):
         """Explicit refresh only; LAN-only never contacts the cloud."""
         async with self._cloud_io_lock:
-            self._scene_device(device_id)
+            from .scene_commands import supports_scene
+
+            device = self._scene_device(device_id)
             if self.mode == MODE_LAN_ONLY:
                 raise HomeAssistantError("Cloud catalog refresh disabled in LAN-only mode")
+            if not supports_scene(device):
+                raise HomeAssistantError("Device does not support scene catalog")
             if self._sync_pending_reload or self.scene_storage is None:
                 raise HomeAssistantError("Scene storage unavailable or reload pending")
             language = getattr(self.hass.config, "language", "en")
