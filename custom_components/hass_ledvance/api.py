@@ -444,3 +444,26 @@ class TuyaAPI:
             {"devId": device_id, "gwId": gateway_id, "dps": json.dumps(dps)},
         )
         return True
+
+    def scene_catalog(self, device_id: str, language: str = "en") -> list:
+        """Explicit device-fit scene lookup, using the actual location group ID."""
+        for group in self.groups():
+            if not isinstance(group, dict):
+                continue
+            gid = group.get("groupId") or group.get("locationId")
+            if not gid:
+                continue
+            devices = self._api({"action": "tuya.m.my.group.device.list", "gid": str(gid)})
+            if not isinstance(devices, list):
+                raise CannotConnect("Invalid device list during scene lookup")
+            if not any(isinstance(d, dict) and d.get("devId") == device_id for d in devices):
+                continue
+            result = self._api(
+                {"action": "thing.m.light.scene.queryFitSceneList", "v": "1.0",
+                 "gid": str(gid), "lang": language},
+                {"devId": device_id},
+            )
+            if not isinstance(result, list):
+                raise CannotConnect("Invalid scene catalog response")
+            return result
+        raise CannotConnect("Device location not found for scene lookup")
