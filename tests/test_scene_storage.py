@@ -32,6 +32,17 @@ class Backend:
 
 
 class StorageTests(unittest.IsolatedAsyncioTestCase):
+    def run(self, result=None):
+        """Restore the runner-owned loop after unittest closes its private loop."""
+        try:
+            previous_loop = asyncio.get_event_loop()
+        except RuntimeError:
+            previous_loop = None
+        try:
+            return super().run(result)
+        finally:
+            asyncio.set_event_loop(previous_loop)
+
     async def asyncSetUp(self):
         self.backend = Backend()
         self.store = SceneStorage(self.backend)
