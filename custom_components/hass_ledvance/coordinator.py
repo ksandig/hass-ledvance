@@ -1040,9 +1040,10 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 pass
         if self._cloud_confirmation_tasks:
             await asyncio.gather(*tuple(self._cloud_confirmation_tasks), return_exceptions=True)
-        # Explicit inventory synchronization may have been started by an options flow.
+        # Drain explicit inventory and catalog operations before closing storage.
         async with self._cloud_io_lock:
-            pass
+            if self.scene_storage is not None:
+                await self.scene_storage.async_close()
 
     def _scan_lan(self) -> dict[str, dict]:
         """Synchronous: scan LAN for Tuya devices. Returns {device_id: {ip, version}}."""
