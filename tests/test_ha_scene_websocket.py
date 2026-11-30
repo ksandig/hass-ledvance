@@ -1,0 +1,88 @@
+"""Tests of HA WebSocket scene handlers and command registration."""
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import pytest
+
+from custom_components.hass_ledvance.const import DOMAIN, MODE_LAN_ONLY
+from custom_components.hass_ledvance.scene_storage import SceneStorage
+from custom_components.hass_ledvance.scene_websocket import (
+    async_register_scene_websocket, ws_decode, ws_devices, ws_encode, ws_list,
+)
+
+PAYLOAD = "010d0d0000000000000003e801f4"
+
+
+def connection(admin=True):
+    return SimpleNamespace(user=SimpleNamespace(is_admin=admin),
+                           send_result=Mock(), send_error=Mock())
+
+
+def result(conn):
+    return conn.send_result.call_args.args[1]
+
+
+@pytest.mark.asyncio
+async def test_decode_encode_roundtrip(hass):
+    conn = connection()
+    ws_decode(hass, conn, {"id": 1, "payload": PAYLOAD})
+    decoded = result(conn)
+    assert decoded["valid"] and decoded["version"] == 1
+    ws_encode(hass, conn, {"id": 2, "header": decoded["header"], "blocks": decoded["blocks"]})
+    assert result(conn)["payload"] == PAYLOAD
+    ws_decode(hass, conn, {"id": 3, "payload": "bad"})
+    conn.send_error.assert_called_once()
+    ws_encode(hass, conn, {"id": 4, "header": 256, "blocks": decoded["blocks"]})
+    assert conn.send_error.call_count == 2
+
+
+@pytest.mark.asyncio
+async def test_non_admin_denied(hass):
+    conn = connection(False)
+    for handler in (ws_devices, ws_list, ws_decode, ws_encode):
+        handler(hass, conn, {"id": 1})
+    assert conn.send_error.call_count == 4
+    conn.send_result.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_scene_device_scope(hass):
+    backend = SimpleNamespace(async_load=AsyncMock(return_value=None), async_save=AsyncMock())
+    storage = SceneStorage(backend)
+    await storage.async_load()
+    scene = await storage.async_create("Read", PAYLOAD)
+    device = SimpleNamespace(
+        device_id="dev", name="Neonflex", device_type="light", is_online=True,
+        dps_map={"switch_led": "20", "work_mode": "21", "scene_data": "25"},
+        dps={"20": True, "21": "scene", "25": PAYLOAD},
+        schema=[
+            {"code": "switch_led", "mode": "rw"},
+            {"code": "work_mode", "mode": "rw", "property": {"range": ["white", "scene", "music"]}},
+            {"code": "scene_data", "mode": "rw"},
+        ],
+    )
+    coordinator = SimpleNamespace(_stopping=False, mode=MODE_LAN_ONLY,
+                                  scene_storage=storage, data={"dev": device})
+    hass.data[DOMAIN] = {"entry": coordinator}
+    conn = connection()
+    ws_devices(hass, conn, {"id": 1})
+    assert len(result(conn)["devices"]) == 1
+    assert not result(conn)["devices"][0]["cloud_refresh_allowed"]
+    ws_list(hass, conn, {"id": 2, "entry_id": "entry", "device_id": "dev"})
+    assert result(conn)["scenes"][0]["id"] == scene.id
+    assert result(conn)["active_effect"] == "Read"
+    ws_list(hass, conn, {"id": 3, "entry_id": "other", "device_id": "dev"})
+    conn.send_error.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_websocket_registration(hass, hass_ws_client):
+    async_register_scene_websocket(hass)
+    client = await hass_ws_client(hass)
+    await client.send_json({"id": 1, "type": "hass_ledvance/scenes/decode", "payload": PAYLOAD})
+    response = await client.receive_json()
+    assert response["success"]
+    assert response["result"]["payload"] == PAYLOAD
+    await client.send_json({"id": 2, "type": "hass_ledvance/scenes/encode", "header": 1, "blocks": []})
+    response = await client.receive_json()
+    assert not response["success"]
