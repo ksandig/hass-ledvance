@@ -9,7 +9,7 @@ root = Path(__file__).resolve().parents[1] / "custom_components/hass_ledvance"
 package = types.ModuleType("_scene_commands_test")
 package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
-from _scene_commands_test.scene_commands import build_scene_command
+from _scene_commands_test.scene_commands import build_scene_command, supports_scene
 
 PAYLOAD = "04323202000003e8015e0000000032320200f003e8015e00000000"
 
@@ -65,3 +65,12 @@ class SceneCommandTests(unittest.TestCase):
         self.dev.device_type = "switch"
         with self.assertRaises(ValueError):
             build_scene_command(self.dev, PAYLOAD)
+
+    def test_invalid_dps_id(self):
+        self.dev.dps_map["scene_data"] = "256"
+        self.assertFalse(supports_scene(self.dev))
+
+    def test_capability_matches_command_validation(self):
+        self.assertTrue(supports_scene(self.dev))
+        self.dev.schema[2]["mode"] = "ro"
+        self.assertFalse(supports_scene(self.dev))
