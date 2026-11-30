@@ -11,14 +11,13 @@ from .scene_permissions import entity_id_for, can_access_device, can_manage_shar
 
 from .const import DOMAIN, MODE_LAN_ONLY
 from .scene_codec import Scene, SceneBlock, decode_scene, encode_scene
-from .scene_commands import build_scene_command
+from .scene_commands import supports_scene
 from .scene_effects import scene_effects, active_effect
 from .scene_validator import validate_scene
 from .schema_parser import get_enum_range
 
 VERSION = 1
 _PREFIX = f"{DOMAIN}/scenes"
-_SAMPLE = "010d0d0000000000000003e801f4"
 _BLOCK_FIELDS = (
     "timing_a", "timing_b", "transition", "hue", "saturation",
     "value", "white_brightness", "white_temperature",
@@ -37,14 +36,6 @@ def _describe(payload: str) -> dict:
     }
 
 
-def _supports_scene(device) -> bool:
-    try:
-        build_scene_command(device, _SAMPLE)
-    except ValueError:
-        return False
-    return True
-
-
 @websocket_api.websocket_command({vol.Required("type"): f"{_PREFIX}/devices"})
 @callback
 def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -53,7 +44,7 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
         if coordinator._stopping:
             continue
         for device_id, device in (coordinator.data or {}).items():
-            if not _supports_scene(device) or not can_access_device(hass, connection.user, entry_id, device_id, POLICY_READ):
+            if not supports_scene(device) or not can_access_device(hass, connection.user, entry_id, device_id, POLICY_READ):
                 continue
             devices.append({
                 "entry_id": entry_id,
@@ -85,7 +76,7 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "not_found", "Config entry unavailable")
         return
     device = (coordinator.data or {}).get(msg["device_id"])
-    if device is None or not _supports_scene(device):
+    if device is None or not supports_scene(device):
         connection.send_error(msg["id"], "not_found", "Compatible device unavailable")
         return
     storage = coordinator.scene_storage
