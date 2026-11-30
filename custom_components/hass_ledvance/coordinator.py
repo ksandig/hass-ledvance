@@ -94,6 +94,60 @@ def _merge_lan_state(dev: CoordinatorDeviceData, observed: dict | None,
 DevicesData = dict[str, CoordinatorDeviceData]  # keyed by device_id
 
 
+
+def merge_inventory_metadata(
+    known: DevicesData, inventory: dict[str, CloudDeviceInfo], *, mode: str,
+) -> DevicesData:
+    """Build a metadata-only cache snapshot without mutating live device data.
+
+    Cloud inventory is not a LAN state observation. Keep missing devices and
+    last known LAN addresses/protocol versions; never use cloud pv for LAN.
+    Validate the entire incoming inventory before it can be persisted.
+    """
+    if mode not in CONNECTION_MODES:
+        raise ValueError("Unsupported connection mode")
+
+    merged = {
+        key: replace(dev, dps={}, is_online=False, lan_reachable=False, dps_seen={})
+        for key, dev in known.items()
+    }
+    for key, info in inventory.items():
+        previous = merged.get(key)
+        if key != info.dev_id or not key or not info.name or not info.gateway_id:
+            raise ValueError("Invalid cloud device identity")
+        if not isinstance(info.schema, list) or not info.schema or any(
+            not isinstance(item, dict)
+            or not isinstance(item.get("code"), str)
+            or not item["code"]
+            for item in info.schema
+        ):
+            raise ValueError("Incomplete cloud device schema")
+
+        local_key = info.local_key or (previous.local_key if previous else "")
+        if mode == MODE_LAN_ONLY and not local_key:
+            raise ValueError("Local key missing for LAN-only device")
+        product_id = info.product_id or (previous.product_id if previous else "")
+        merged[key] = CoordinatorDeviceData(
+            device_id=key,
+            gateway_id=info.gateway_id,
+            name=info.name,
+            product_id=product_id,
+            device_type=detect_device_type(info.schema, product_id),
+            schema=info.schema,
+            dps_map=get_dps_map(info.schema),
+            dps={},
+            local_key=local_key,
+            mac=info.mac or (previous.mac if previous else ""),
+            is_online=False,
+            ip=info.ip or (previous.ip if previous else None),
+            lan_ip=previous.lan_ip if previous else None,
+            version=previous.version if previous else None,
+            fw_version=info.fw_version or (previous.fw_version if previous else None),
+            room_name=info.room_name,
+        )
+    return merged
+
+
 def build_device_info(dev: CoordinatorDeviceData) -> DeviceInfo:
     """Build a HA DeviceInfo for a Ledvance/Tuya device.
 
