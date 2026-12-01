@@ -1,12 +1,13 @@
 # Changelog
 
-## 0.4.1 (candidate)
+## 0.4.1
 
 - Expose independent stored white and colour settings and the reported work mode as read-only light state attributes.
 - Reuse existing HA brightness and colour conversion routines.
 - Omit missing, unsupported or malformed data without fabricating values.
 - Preserve existing light control, scene handling and entity identities.
-- Add regression tests for all work modes, off state, missing data and legacy RGB.
+- Add 17 regression test cases for work modes, off state, missing/invalid data, uninitialized coordinator and legacy RGB.
+- Live acceptance (20/20) on the reference LEDVANCE SMART+ Neon Flex in LAN-only mode: independent white (35%) and colour (80%) settings, preserved values in scene/off states, mode restoration without supplying brightness, successful restart, all 44 existing scenes available and no new integration-related log errors. Other devices and transport modes were not separately live-tested for this patch.
 
 ## 0.4.0
 
