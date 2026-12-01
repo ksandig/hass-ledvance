@@ -243,6 +243,45 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
 
         return self._parse_colour_data(str(raw))
 
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose reported settings independently of the active light mode.
+
+        Missing or malformed data is omitted, never replaced with a default.
+        Values reflect the coordinator's last reported DPS, not a new poll.
+        """
+        attributes: dict[str, Any] = {}
+        device = self.coordinator.data.get(self._device_id)
+        if device is None:
+            return attributes
+
+        dps = device.dps
+        for key, dp, minimum, maximum, convert in (
+            ("brightness_white", self._bright_dps, self._bright_min,
+             self._bright_max, self._tuya_to_ha_brightness),
+            ("stored_color_temp_kelvin", self._temp_dps, self._temp_min,
+             self._temp_max, self._tuya_to_ha_color_temp),
+        ):
+            raw = dps.get(dp) if dp is not None else None
+            if type(raw) is int and minimum <= raw <= maximum:
+                attributes[key] = convert(raw)
+
+        raw_colour = dps.get(self._colour_dps) if self._colour_dps is not None else None
+        if isinstance(raw_colour, str):
+            hsv = self._parse_hsv_data(raw_colour)
+            if hsv is not None:
+                attributes["brightness_colour"] = self._hsv_to_ha_brightness(hsv[2])
+                attributes["stored_hs_color"] = (float(hsv[0]), hsv[1] / 10.0)
+            else:
+                hs = self._parse_colour_data(raw_colour)
+                if hs is not None:
+                    attributes["stored_hs_color"] = hs
+
+        mode = dps.get(self._mode_dps) if self._mode_dps is not None else None
+        if isinstance(mode, str) and mode in get_enum_range(device.schema, DPS_WORK_MODE):
+            attributes["work_mode"] = mode
+        return attributes
+
     def _stored_effects(self):
         if getattr(self.coordinator, "_stopping", False) or "scene" not in self._effect_modes or self._device_id not in self.coordinator.data:
             return {}

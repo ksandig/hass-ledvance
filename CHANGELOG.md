@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.4.1 (candidate)
+
+- Expose independent stored white and colour settings and the reported work mode as read-only light state attributes.
+- Reuse existing HA brightness and colour conversion routines.
+- Omit missing, unsupported or malformed data without fabricating values.
+- Preserve existing light control, scene handling and entity identities.
+- Add regression tests for all work modes, off state, missing data and legacy RGB.
+
 ## 0.4.0
 
 - Add lossless DP25 scene codec, semantic validation and device-fit Tuya catalog parsing.
