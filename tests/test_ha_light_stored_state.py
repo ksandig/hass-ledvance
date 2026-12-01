@@ -76,3 +76,14 @@ def test_attributes_follow_updated_dps(entity):
     assert entity.extra_state_attributes["brightness_white"] == 204
     assert entity.extra_state_attributes["brightness_colour"] == 89
     assert entity.extra_state_attributes["stored_hs_color"] == (300.0, 100.0)
+
+
+def test_uninitialized_coordinator(entity):
+    entity.coordinator.data = None
+    assert entity.extra_state_attributes == {}
+
+
+@pytest.mark.parametrize("raw", ["+10000", "-10000", "0000+0010000", "0000 0010000"])
+def test_non_hex_colour_omitted(entity, raw):
+    entity.coordinator.data["test"].dps = {"24": raw}
+    assert entity.extra_state_attributes == {}

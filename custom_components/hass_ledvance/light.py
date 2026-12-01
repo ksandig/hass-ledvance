@@ -251,7 +251,7 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         Values reflect the coordinator's last reported DPS, not a new poll.
         """
         attributes: dict[str, Any] = {}
-        device = self.coordinator.data.get(self._device_id)
+        device = (self.coordinator.data or {}).get(self._device_id)
         if device is None:
             return attributes
 
@@ -267,7 +267,7 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
                 attributes[key] = convert(raw)
 
         raw_colour = dps.get(self._colour_dps) if self._colour_dps is not None else None
-        if isinstance(raw_colour, str):
+        if isinstance(raw_colour, str) and all(c in "0123456789abcdefABCDEF" for c in raw_colour.strip()):
             hsv = self._parse_hsv_data(raw_colour)
             if hsv is not None:
                 attributes["brightness_colour"] = self._hsv_to_ha_brightness(hsv[2])
