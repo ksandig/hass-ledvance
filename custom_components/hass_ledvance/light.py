@@ -16,6 +16,7 @@ from homeassistant.components.light import (
 )
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util.color import color_RGB_to_hs
@@ -40,6 +41,8 @@ from .coordinator import (
     build_device_info,
 )
 from .schema_parser import get_enum_range, get_integer_range
+from .scene_effects import scene_effects, active_effect
+from .scene_commands import build_scene_command, supports_scene
 
 _COLOUR_WORK_MODES = {"white", "colour"}
 
@@ -240,6 +243,19 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
 
         return self._parse_colour_data(str(raw))
 
+    def _stored_effects(self):
+        if getattr(self.coordinator, "_stopping", False) or "scene" not in self._effect_modes or self._device_id not in self.coordinator.data:
+            return {}
+        device = self._device_data
+        if not supports_scene(device):
+            return {}
+        return scene_effects(getattr(self.coordinator, "scene_storage", None),
+                             self._device_id, self._effect_modes)
+
+    @property
+    def effect_list(self) -> list[str] | None:
+        return [*self._effect_modes, *self._stored_effects()] or None
+
     @property
     def effect(self) -> str | None:
         """Return the active effect or None."""
@@ -249,6 +265,8 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
 
         mode = self._device_data.dps.get(self._mode_dps)
 
+        if mode == "scene" and self._scene_dps:
+            return active_effect(self._device_data.dps.get(self._scene_dps), self._stored_effects())
         return mode if mode in self._effect_modes else None
 
     @property
@@ -304,6 +322,16 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         # --------------------------------------------------------------
         # Explicit effect selection
         # --------------------------------------------------------------
+
+        stored = self._stored_effects()
+        if effect in stored:
+            try:
+                return build_scene_command(self._device_data, stored[effect].payload)
+            except ValueError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+
+        if effect is not None and effect not in self._effect_modes:
+            raise HomeAssistantError("Unknown or unavailable effect")
 
         if effect in self._effect_modes and self._mode_dps:
             dps_dict[self._mode_dps] = effect

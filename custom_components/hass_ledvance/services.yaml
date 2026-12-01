@@ -1,0 +1,134 @@
+apply_scene:
+  name: Apply scene
+  description: Activate a stored scene on a compatible light.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    device_id:
+      name: device id
+      description: Tuya device ID.
+      required: true
+      selector:
+        text: {}
+    scene_id:
+      name: scene id
+      description: Namespaced stored scene ID.
+      required: true
+      selector:
+        text: {}
+
+create_scene:
+  name: Create scene
+  description: Create a validated user scene.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    name:
+      name: name
+      description: User scene display name.
+      required: true
+      selector:
+        text: {}
+    payload:
+      name: payload
+      description: Hexadecimal DP25 scene payload.
+      required: true
+      selector:
+        text:
+          multiline: true
+
+import_scene:
+  name: Import scene
+  description: Preserve a wire-valid DP25 payload as a user scene.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    name:
+      name: name
+      description: User scene display name.
+      required: true
+      selector:
+        text: {}
+    payload:
+      name: payload
+      description: Hexadecimal DP25 scene payload.
+      required: true
+      selector:
+        text:
+          multiline: true
+
+update_scene:
+  name: Update scene
+  description: Rename or replace a user scene payload.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    scene_id:
+      name: scene id
+      description: Namespaced stored scene ID.
+      required: true
+      selector:
+        text: {}
+    name:
+      name: name
+      description: User scene display name.
+      required: false
+      selector:
+        text: {}
+    payload:
+      name: payload
+      description: Hexadecimal DP25 scene payload.
+      required: false
+      selector:
+        text:
+          multiline: true
+
+delete_scene:
+  name: Delete scene
+  description: Delete a user scene.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    scene_id:
+      name: scene id
+      description: Namespaced stored scene ID.
+      required: true
+      selector:
+        text: {}
+
+refresh_scene_catalog:
+  name: Refresh scene catalog
+  description: Explicitly fetch a device catalog in Hybrid or Cloud-only mode.
+  fields:
+    entry_id:
+      name: entry id
+      description: Integration config entry ID.
+      required: true
+      selector:
+        text: {}
+    device_id:
+      name: device id
+      description: Tuya device ID.
+      required: true
+      selector:
+        text: {}

@@ -5,7 +5,7 @@
     "@ksandig"
   ],
   "config_flow": true,
-  "dependencies": [],
+  "dependencies": ["websocket_api"],
   "documentation": "https://github.com/ksandig/hass-ledvance",
   "iot_class": "local_polling",
   "issue_tracker": "https://github.com/ksandig/hass-ledvance/issues",
@@ -13,5 +13,5 @@
     "pycryptodome>=3.17",
     "tinytuya>=1.17.4"
   ],
-  "version": "0.3.0"
+  "version": "0.4.0"
 }

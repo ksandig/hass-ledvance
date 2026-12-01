@@ -210,6 +210,60 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self._store = Store(hass, 1, f"{DOMAIN}.{entry_id}.devices", private=True)
         self._saved_devices: DevicesData = {}
         self._saved_payload: dict | None = None
+        self.scene_storage = None
+
+    async def async_load_scene_storage(self, entry_id: str) -> None:
+        """Load scenes independently of device availability or cloud access."""
+        from .scene_storage_ha import create_scene_storage
+
+        storage = create_scene_storage(self.hass, entry_id)
+        try:
+            await storage.async_load()
+        except Exception as exc:
+            _LOGGER.warning("Scene storage unavailable: %s", type(exc).__name__)
+            return
+        self.scene_storage = storage
+
+    def _scene_device(self, device_id: str):
+        if self._stopping:
+            raise HomeAssistantError("Integration is reloading")
+        device = (self.data or {}).get(device_id)
+        if device is None:
+            raise HomeAssistantError("Device no longer available")
+        return device
+
+    async def async_apply_scene(self, device_id: str, payload: str) -> None:
+        """Apply a scene through the existing serialized command path."""
+        from .scene_commands import build_scene_command
+
+        def command():
+            try:
+                return build_scene_command(self._scene_device(device_id), payload)
+            except ValueError as exc:
+                raise HomeAssistantError(str(exc)) from exc
+
+        await self.async_execute_command(device_id, command)
+
+    async def async_refresh_scene_catalog(self, device_id: str):
+        """Explicit refresh only; LAN-only never contacts the cloud."""
+        async with self._cloud_io_lock:
+            from .scene_commands import supports_scene
+
+            device = self._scene_device(device_id)
+            if self.mode == MODE_LAN_ONLY:
+                raise HomeAssistantError("Cloud catalog refresh disabled in LAN-only mode")
+            if not supports_scene(device):
+                raise HomeAssistantError("Device does not support scene catalog")
+            if self._sync_pending_reload or self.scene_storage is None:
+                raise HomeAssistantError("Scene storage unavailable or reload pending")
+            language = getattr(self.hass.config, "language", "en")
+            data = await self.hass.async_add_executor_job(
+                self.api.scene_catalog, device_id, language
+            )
+            if self._stopping:
+                raise HomeAssistantError("Integration is reloading")
+            return await self.scene_storage.async_cache_catalog(device_id, data)
+
 
     async def async_load_device_cache(self) -> None:
         """Restore metadata, never assume cached availability."""
@@ -990,9 +1044,10 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 pass
         if self._cloud_confirmation_tasks:
             await asyncio.gather(*tuple(self._cloud_confirmation_tasks), return_exceptions=True)
-        # Explicit inventory synchronization may have been started by an options flow.
+        # Drain explicit inventory and catalog operations before closing storage.
         async with self._cloud_io_lock:
-            pass
+            if self.scene_storage is not None:
+                await self.scene_storage.async_close()
 
     def _scan_lan(self) -> dict[str, dict]:
         """Synchronous: scan LAN for Tuya devices. Returns {device_id: {ip, version}}."""

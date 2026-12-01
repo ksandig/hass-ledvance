@@ -6,16 +6,25 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
 from .api import TuyaAPI
 from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
+from .scene_services import async_register_scene_services, async_unregister_scene_services
+from .scene_websocket import async_register_scene_websocket
 
 _LOGGER = logging.getLogger(__name__)
 _CONF_SID = "_sid"
 _CONF_REFRESH_TOKEN = "_refresh_token"
 LedvanceTuyaConfigEntry = ConfigEntry[LedvanceTuyaCoordinator]
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Register the domain WebSocket API once per HA lifetime."""
+    async_register_scene_websocket(hass)
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry) -> bool:
@@ -51,11 +60,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
         cloud_poll_interval=entry.options.get(CONF_CLOUD_POLL_INTERVAL),
     )
     await coordinator.async_load_device_cache()
+    await coordinator.async_load_scene_storage(entry.entry_id)
     await coordinator.async_config_entry_first_refresh()
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    async_register_scene_services(hass)
     return True
 
 
@@ -67,4 +78,5 @@ async def async_unload_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry
     unloaded = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if unloaded:
         hass.data[DOMAIN].pop(entry.entry_id, None)
+        async_unregister_scene_services(hass)
     return unloaded
