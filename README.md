@@ -24,9 +24,17 @@ The integration adds newly reported devices, refreshes metadata and local keys, 
 
 This action does not delete devices, change Home Assistant areas or add automatic cloud traffic to LAN-only mode.
 
+## Scene engine (0.4.0)
+
+Compatible lights expose cached Tuya presets and user-defined scenes as native Home Assistant effects. Retrieve the device-fit catalog explicitly using `hass_ledvance.refresh_scene_catalog` with the configuration entry and device IDs. Catalog refresh requires Hybrid or Cloud-only mode; LAN-only uses existing cached presets and user scenes. The catalog is not the original LEDVANCE OEM catalog.
+
+Scene services: `apply_scene`, `create_scene`, `update_scene`, `delete_scene`, `import_scene`, `refresh_scene_catalog` (domain `hass_ledvance`). See [services.yaml](custom_components/hass_ledvance/services.yaml) for parameters. The versioned WebSocket API exposes `hass_ledvance/scenes/devices`, `list`, `decode` and `encode` (all under the same prefix). User scenes persist per configuration entry; cached catalogs persist per device. Normal users with appropriate HA entity permissions can use scene controls; shared library editing requires control of all known lights in the entry.
+
+The reference Neonflex supports the observed DP25 format (one header byte plus 13 bytes per block). Other devices and alternate formats, including scene_data_v2, are not verified. Six blocks are the verified range, not a hard limit. An abrupt white-looking intermediate was observed in a green/magenta gradient on the reference device; the cause remains unconfirmed. Scene transition rendering is device-dependent. A dedicated Lovelace editor is planned separately.
+
 ## Device support
 
-Supported features depend on the device's reported DPS schema. The integration exposes compatible lights, switches/socket strips, diagnostic sensors, measurements, binary sensors and device-native number controls such as supported countdowns. Light control includes on/off, brightness, colour and colour temperature when reported by the device. Native scene/effect expansion is planned; not all LEDVANCE or Tuya devices and effects have been verified.
+Supported features depend on the device's reported DPS schema. The integration exposes compatible lights, switches/socket strips, diagnostic sensors, measurements, binary sensors and device-native number controls such as supported countdowns. Light control includes on/off, brightness, colour and colour temperature when reported by the device. Compatible lights now support native scene effects; not all LEDVANCE or Tuya devices and effects have been verified.
 
 The integration was developed around the tested LEDVANCE SMART+ Neon Flex; broader compatibility requires additional testing. This is not a general-purpose Tuya integration. Other brands and regional variants may require different endpoints or credentials and are not guaranteed to work.
 
