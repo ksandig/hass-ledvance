@@ -24,6 +24,24 @@ The integration adds newly reported devices, refreshes metadata and local keys, 
 
 This action does not delete devices, change Home Assistant areas or add automatic cloud traffic to LAN-only mode.
 
+## Independent light settings (0.4.1)
+
+Compatible light entities expose additional read-only state attributes whenever the corresponding reported DPS is available and valid:
+
+| Attribute | Meaning |
+| --- | --- |
+| `brightness_white` | Stored white brightness, HA scale 1–255 |
+| `brightness_colour` | Stored HSV brightness, HA scale 1–255 |
+| `stored_color_temp_kelvin` | Stored white colour temperature in kelvin |
+| `stored_hs_color` | Stored hue (degrees) and saturation (percent) |
+| `work_mode` | Reported device work mode |
+
+These attributes are independent of the current light mode and can be available while the light is off. They reflect the last reported device data, not a fresh query or an optical measurement. Unsupported or invalid values are omitted. Legacy RGB data does not expose a separate HSV brightness. Standard HA attributes, services, entity identities and transport behaviour are unchanged.
+
+The settings support a separate Lovelace card without requiring additional light entities. To restore a previously reported white or colour mode, use `light.turn_on` with `color_temp_kelvin` or `hs_color` respectively, omitting brightness to preserve the corresponding stored level. Only use available, valid stored values.
+
+Live acceptance on the reference LEDVANCE SMART+ Neon Flex in LAN-only mode confirmed independent white and colour settings, retention in scene mode and while switched off, restoration without supplying brightness, restart and existing scene availability (20/20 checks). Other devices and operating modes were not separately live-tested for this patch.
+
 ## Scene engine (0.4.0)
 
 Compatible lights expose cached Tuya presets and user-defined scenes as native Home Assistant effects. Retrieve the device-fit catalog explicitly using `hass_ledvance.refresh_scene_catalog` with the configuration entry and device IDs. Catalog refresh requires Hybrid or Cloud-only mode; LAN-only uses existing cached presets and user scenes. The catalog is not the original LEDVANCE OEM catalog.
