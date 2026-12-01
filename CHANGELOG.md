@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.0
+
+- Add lossless DP25 scene codec, semantic validation and device-fit Tuya catalog parsing.
+- Persist user scenes and per-device catalog caches across restarts.
+- Expose native HA effects, scene management services and versioned WebSocket discovery/list/codec API.
+- Support scene activation in Hybrid, LAN-only and Cloud-only modes; explicit catalog refresh is disabled in LAN-only.
+- Enforce HA read/control permissions and shared-library management permissions.
+- Add regression coverage for scene encoding, storage, permissions, transport and shutdown.
+- Live acceptance on LEDVANCE SMART+ Neonflex 3 m: catalog, CRUD, all three modes, restart persistence, non-admin access and visual check. Observed white-looking intermediate in gradient transitions remains a non-blocking investigation; other devices and legacy music mode are not live-verified.
+
 ## 0.3.0 (release candidate)
 
 - Explicit device synchronization from the integration options menu in all three operating modes.
