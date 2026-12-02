@@ -91,3 +91,20 @@ async def test_scene_calls_rejected_after_shutdown(hass):
     with pytest.raises(HomeAssistantError, match="reloading"):
         await coordinator.async_refresh_scene_catalog("dev")
     coordinator.api.scene_catalog.assert_not_called()
+
+@pytest.mark.asyncio
+async def test_duplicate_scene_selection_and_failed_command(hass):
+    coordinator = await make_coordinator(hass, MODE_LAN_ONLY)
+    first = await coordinator.scene_storage.async_create("One", PAYLOAD)
+    second = await coordinator.scene_storage.async_create("Two", PAYLOAD)
+    from custom_components.hass_ledvance.scene_effects import scene_effects, active_effect
+    effects = scene_effects(coordinator.scene_storage, "dev", ["scene"])
+    with patch("custom_components.hass_ledvance.local_control.async_send_command", AsyncMock(return_value="lan")):
+        for scene in (first, second):
+            await coordinator.async_apply_scene("dev", PAYLOAD, scene_id=scene.id)
+            assert active_effect(PAYLOAD, effects, coordinator.scene_identity.preferred("dev", effects, PAYLOAD)) == scene.name
+    with patch("custom_components.hass_ledvance.local_control.async_send_command", AsyncMock(return_value=False)):
+        with pytest.raises(HomeAssistantError):
+            await coordinator.async_apply_scene("dev", PAYLOAD, scene_id=first.id)
+    assert coordinator.scene_identity.preferred("dev", effects, PAYLOAD) == second.id
+    await coordinator.async_shutdown()

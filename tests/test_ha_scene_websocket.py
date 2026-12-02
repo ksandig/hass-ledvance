@@ -6,6 +6,7 @@ import pytest
 
 from custom_components.hass_ledvance.const import DOMAIN, MODE_LAN_ONLY
 from custom_components.hass_ledvance.scene_storage import SceneStorage
+from custom_components.hass_ledvance.scene_effects import SceneIdentity
 from custom_components.hass_ledvance.scene_websocket import (
     async_register_scene_websocket, ws_decode, ws_devices, ws_encode, ws_list,
 )
@@ -66,7 +67,7 @@ async def test_scene_device_scope(hass):
         ],
     )
     coordinator = SimpleNamespace(_stopping=False, mode=MODE_LAN_ONLY,
-                                  scene_storage=storage, data={"dev": device})
+                                  scene_storage=storage, scene_identity=SceneIdentity(), data={"dev": device})
     hass.data[DOMAIN] = {"entry": coordinator}
     conn = connection()
     ws_devices(hass, conn, {"id": 1})

@@ -108,7 +108,7 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
         "can_control": can_access_device(hass, connection.user, msg["entry_id"], msg["device_id"], POLICY_CONTROL),
         "can_manage_scenes": can_manage_shared_scenes(hass, connection.user, msg["entry_id"], coordinator),
         "current": current, "work_mode": mode,
-        "active_effect": active_effect(raw, effects) if mode == "scene" else None,
+        "active_effect": active_effect(raw, effects, coordinator.scene_identity.preferred(device.device_id, effects, raw)) if mode == "scene" else None,
         "is_on": device.dps.get(str(mapping["switch_led"])),
     })
 

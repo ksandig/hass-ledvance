@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[1] / "custom_components/hass_ledvance"
 package = types.ModuleType("_scene_effects_test")
 package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
-from _scene_effects_test.scene_effects import scene_effects, active_effect
+from _scene_effects_test.scene_effects import scene_effects, active_effect, SceneIdentity
 
 A = "010d0d0000000000000003e801f4"
 B = "010d0d0000000000000003e803e8"
@@ -60,3 +60,27 @@ class SceneEffectTests(unittest.TestCase):
         storage = Storage([entry("user:1", "Unknown", "fffffeff" + "ffff" * 5)])
         self.assertEqual(scene_effects(storage, "a", ["scene"]), {})
         self.assertEqual(scene_effects(None, "a", ["scene"]), {})
+
+    def test_preferred_id_and_rename(self):
+        storage = Storage([entry("user:1", "One", A), entry("user:2", "Two", A)])
+        effects = scene_effects(storage, "a", ["scene"])
+        identity = SceneIdentity()
+        identity.accepted("a", "user:2", A, lan=True)
+        self.assertEqual(active_effect(A, effects, identity.preferred("a", effects, A)), "Two")
+        self.assertIsNone(identity.preferred("b", effects, A))
+        renamed = {"Renamed": effects["Two"], "One": effects["One"]}
+        self.assertEqual(active_effect(A, renamed, identity.preferred("a", renamed, A)), "Renamed")
+        self.assertIsNone(identity.preferred("a", {"One": effects["One"]}, A))
+
+    def test_cloud_pending_and_external_change(self):
+        identity = SceneIdentity()
+        effects = scene_effects(Storage([entry("1", "One", A), entry("2", "Two", A)]), "a", [])
+        dev = types.SimpleNamespace(is_online=True, dps_map={"switch_led":"20","work_mode":"21","scene_data":"25"}, dps={"20":True,"21":"scene","25":A})
+        identity.accepted("a", "2", A, lan=False)
+        self.assertIsNone(identity.preferred("a", effects, A))
+        identity.observe("a", dev)
+        self.assertEqual(identity.preferred("a", effects, A), "2")
+        dev.dps["25"] = B
+        identity.observe("a", dev)
+        dev.dps["25"] = A
+        self.assertIsNone(identity.preferred("a", effects, A))
