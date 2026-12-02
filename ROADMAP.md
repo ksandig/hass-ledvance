@@ -16,3 +16,9 @@
 - F: native scenes and effects.
 - G: sauna timer moved to a separate Home Assistant automation project.
 - H: documentation.
+
+## OEM catalog research (2026-12-02)
+
+- Backend 0.4.2 scene identity fix is the baseline; no functional change in this documentation branch.
+- E2c.5b flags and proposed E2c.5d OEM moods: research handoff in [docs/oem-catalog-research.md](docs/oem-catalog-research.md). Verify source/readback evidence and redistribution permissions before implementing a device-capability-aware immutable catalog.
+- Coordinate catalog API and compatibility with lovelace-ledvance-lights after E2c.6d editor consolidation; separate approval for implementation and release.
