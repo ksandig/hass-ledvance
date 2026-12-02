@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2 (release candidate)
+
+- Preserve the last confirmed scene identity per device when multiple stored scenes share the same DP25 payload.
+- Native effects and scene WebSocket API use the same identity; no payload or storage format changes.
+- LAN confirmation records identity immediately; cloud identity waits for a matching observation. External changes invalidate known identity. Restart and indistinguishable external selection remain inherently ambiguous.
+- Practical acceptance pending.
+
 ## 0.4.1
 
 - Expose independent stored white and colour settings and the reported work mode as read-only light state attributes.

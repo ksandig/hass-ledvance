@@ -44,7 +44,7 @@ async def test_scene_service_crud_and_apply(hass):
     assert b.scene_storage.users() == ()
     a.async_update_listeners.assert_called_once()
     await call("apply_scene", {"entry_id": "a", "device_id": "dev", "scene_id": sid})
-    a.async_apply_scene.assert_awaited_once_with("dev", PAYLOAD)
+    a.async_apply_scene.assert_awaited_once_with("dev", PAYLOAD, scene_id=sid)
     with pytest.raises(HomeAssistantError):
         await call("apply_scene", {"entry_id": "b", "device_id": "dev", "scene_id": sid})
     result = await call("update_scene", {"entry_id": "a", "scene_id": sid, "name": "Renamed"})
@@ -117,4 +117,4 @@ async def test_user_permissions_for_shared_scenes_and_device(hass):
     ), patch("custom_components.hass_ledvance.scene_services.can_access_device", return_value=True):
         scene = await call("create_scene", data)
         await call("apply_scene", {"entry_id": "a", "device_id": "dev", "scene_id": scene["id"]})
-    coordinator.async_apply_scene.assert_awaited_once_with("dev", PAYLOAD)
+    coordinator.async_apply_scene.assert_awaited_once_with("dev", PAYLOAD, scene_id=scene["id"])

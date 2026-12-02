@@ -305,7 +305,10 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         mode = self._device_data.dps.get(self._mode_dps)
 
         if mode == "scene" and self._scene_dps:
-            return active_effect(self._device_data.dps.get(self._scene_dps), self._stored_effects())
+            raw = self._device_data.dps.get(self._scene_dps)
+            effects = self._stored_effects()
+            preferred = self.coordinator.scene_identity.preferred(self._device_id, effects, raw)
+            return active_effect(raw, effects, preferred)
         return mode if mode in self._effect_modes else None
 
     @property
@@ -339,7 +342,13 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on light and apply requested changes."""
 
-        await self.coordinator.async_execute_command(self._device_id, lambda: self._build_turn_on_dps(**kwargs))
+        selected = None
+        def command():
+            nonlocal selected
+            effect = self._stored_effects().get(kwargs.get(ATTR_EFFECT))
+            selected = effect.id if effect else None
+            return self._build_turn_on_dps(**kwargs)
+        await self.coordinator.async_execute_command(self._device_id, command, scene_id=lambda: selected)
 
     def _build_turn_on_dps(self, **kwargs: Any) -> dict:
         dps_dict: dict[str, Any] = {}

@@ -20,6 +20,7 @@ from homeassistant.helpers.entity import DeviceInfo
 from .const import DOMAIN, LAN_SCAN_INTERVAL, MODE_HYBRID, MODE_LAN_ONLY, MODE_CLOUD_ONLY, CONNECTION_MODES, normalize_cloud_poll_interval
 from .exceptions import CannotConnect, InvalidAuthentication, TooManyRequests
 from .schema_parser import detect_device_type, get_dps_map
+from .scene_effects import SceneIdentity
 
 _LOGGER = logging.getLogger(__name__)
 _CLOUD_INTERVAL = 300
@@ -211,6 +212,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self._saved_devices: DevicesData = {}
         self._saved_payload: dict | None = None
         self.scene_storage = None
+        self.scene_identity = SceneIdentity()
 
     async def async_load_scene_storage(self, entry_id: str) -> None:
         """Load scenes independently of device availability or cloud access."""
@@ -232,7 +234,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             raise HomeAssistantError("Device no longer available")
         return device
 
-    async def async_apply_scene(self, device_id: str, payload: str) -> None:
+    async def async_apply_scene(self, device_id: str, payload: str, *, scene_id: str | None = None) -> None:
         """Apply a scene through the existing serialized command path."""
         from .scene_commands import build_scene_command
 
@@ -242,7 +244,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc
 
-        await self.async_execute_command(device_id, command)
+        await self.async_execute_command(device_id, command, scene_id=lambda: scene_id)
 
     async def async_refresh_scene_catalog(self, device_id: str):
         """Explicit refresh only; LAN-only never contacts the cloud."""
@@ -427,6 +429,9 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             self._startup_sync_task = self.hass.async_create_background_task(
                 self._async_startup_sync(initial_delay=_CLOUD_INTERVAL), "ledvance_cloud_sync"
             )
+        for key, dev in devices_data.items():
+            if key not in self._commands_pending and revisions.get(key, 0) == self._command_revision.get(key, 0) and not (dev.lan_ip and dev.local_key and dev.version):
+                self.scene_identity.observe(key, dev)
         return devices_data
 
     async def _async_cloud_only_update(self) -> DevicesData:
@@ -484,6 +489,9 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         if self._startup_sync_task is None or self._startup_sync_task.done():
             self._startup_sync_task = self.hass.async_create_background_task(
                 self._async_startup_sync(initial_delay=self.cloud_poll_interval), "ledvance_cloud_sync")
+        for key, dev in devices.items():
+            if key not in pending and key not in self._commands_pending and revisions.get(key, 0) == self._command_revision.get(key, 0):
+                self.scene_identity.observe(key, dev)
         return devices
 
     def _fetch_cloud_states(self, known: DevicesData) -> DevicesData:
@@ -624,7 +632,8 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             return self._poll_locks.setdefault(device_id, threading.Lock())
 
     async def async_execute_command(
-        self, device_id: str, command: dict | Callable[[], dict]
+        self, device_id: str, command: dict | Callable[[], dict],
+        *, scene_id: Callable[[], str | None] | None = None
     ) -> None:
         """Serialize commands and reject stale poll results."""
         from .local_control import async_send_command
@@ -639,6 +648,14 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             device = (self.data or {}).get(device_id)
             if device is None:
                 raise HomeAssistantError("Device no longer available")
+            selected_id = scene_id() if scene_id else None
+            def record_success(success):
+                mode = dps.get(str(device.dps_map.get("work_mode")))
+                payload = dps.get(str(device.dps_map.get("scene_data")))
+                # Any accepted command supersedes an unconfirmed scene selection.
+                self.scene_identity.pending.pop(device_id, None)
+                if mode is not None or payload is not None:
+                    self.scene_identity.accepted(device_id, selected_id, payload, lan=success == "lan")
             self._commands_pending.add(device_id)
             self._command_revision[device_id] = self._command_revision.get(device_id, 0) + 1
             try:
@@ -659,6 +676,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 except asyncio.CancelledError:
                     success = await task
                     if success:
+                        record_success(success)
                         if self.mode != MODE_CLOUD_ONLY:
                             self.async_optimistic_update(device_id, dps, confirmed_lan=success == "lan")
                         if success == "cloud":
@@ -669,6 +687,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                     raise
                 if not success:
                     raise HomeAssistantError(f"Command failed for {device.name}")
+                record_success(success)
                 if self.mode != MODE_CLOUD_ONLY:
                     self.async_optimistic_update(device_id, dps, confirmed_lan=success == "lan")
             finally:
@@ -744,9 +763,10 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                         return
                     # Invalidate any periodic snapshot that predates this observation.
                     self._command_revision[device_id] = revision + 1
-                    self.async_set_updated_data({**self.data, device_id: replace(
-                        latest, dps=observed.dps, is_online=True,
-                        lan_reachable=False, dps_seen={})})
+                    updated = replace(latest, dps=observed.dps, is_online=True,
+                                      lan_reachable=False, dps_seen={})
+                    self.scene_identity.observe(device_id, updated)
+                    self.async_set_updated_data({**self.data, device_id: updated})
                     _LOGGER.debug("Cloud confirmation verified for %s: attempt %d in %.3f seconds",
                                   device_id, attempt, time.monotonic() - started)
                     return
@@ -1012,9 +1032,15 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                                 replace(current, lan_ip=ip, version=version) if dps else current,
                                 dps, time.monotonic(),
                             )
+                            # Only fresh complete observations can confirm identity.
+                            before = self.scene_identity.confirmed.get(dev_id)
+                            required = {str(current.dps_map.get(code)) for code in ("switch_led", "work_mode", "scene_data")}
+                            if dps and required.issubset(dps):
+                                self.scene_identity.observe(dev_id, updated)
+                            identity_changed = before != self.scene_identity.confirmed.get(dev_id)
                             # Keep timestamps even when the visible state is unchanged.
                             metadata_changed = (updated.lan_ip, updated.version) != (current.lan_ip, current.version)
-                            if replace(updated, dps_seen=current.dps_seen) != current:
+                            if identity_changed or replace(updated, dps_seen=current.dps_seen) != current:
                                 self.async_set_updated_data({**self.data, dev_id: updated})
                             else:
                                 self.data = {**self.data, dev_id: updated}

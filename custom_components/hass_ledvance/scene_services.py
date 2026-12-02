@@ -59,7 +59,7 @@ async def async_handle_scene_service(hass: HomeAssistant, call: ServiceCall) -> 
             scene = next((s for s in scenes if s.id == scene_id), None)
             if scene is None:
                 raise HomeAssistantError("Scene not found")
-            await coordinator.async_apply_scene(device_id, scene.payload)
+            await coordinator.async_apply_scene(device_id, scene.payload, scene_id=scene.id)
             return {"scene_id": scene.id}
         if service in ("create_scene", "import_scene"):
             scene = await storage.async_create(
