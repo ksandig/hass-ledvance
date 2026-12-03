@@ -1,6 +1,6 @@
 # E2c.8e.9 — HA Core 2026.12.0 upgrade preparation
 
-Status: E2c.8e.9a automated compatibility passed; E2c.8e.9b practical upgrade prepared, not yet performed. Maintain current candidate pair 0.5.0 / 0.1.0 and preserve the original baseline. The HA target was intentionally held back by the project lead.
+Status: E2c.8e.9a automated compatibility passed; E2c.8e.9b practical upgrade passed (16/16). Maintain current candidate pair 0.5.0 / 0.1.0 and preserve the original baseline. The HA target was intentionally held back by the project lead.
 
 ## Source review (2026-12-03)
 
@@ -27,4 +27,7 @@ Backend commit 765fbcc1e81297b958a75cb3e79f8eb9291973e1: all seven workflows pas
 
 Warnings: one HA HTTP Application inheritance deprecation; four backoff asyncio.iscoroutinefunction deprecations (removal planned in Python 3.16); fourteen HA HTTP server AppKey warnings; two HA HTTP request-key warnings. Additional Node action runtime and punycode deprecation notices are CI infrastructure issues. No warning in the pytest summary originates directly in custom_components/hass_ledvance. No warning suppression. This is automated compatibility evidence, not live upgrade evidence or validation of unrelated HA integrations.
 
-E2c.8e.9b remains pending user execution and results U01–U16. Preserve installed candidate bytes, review release notes for actual source Core version and other installed integrations, make fresh recoverable backup, upgrade Core only. No merge, release or tag.
+## E2c.8e.9b practical acceptance — 2026-12-03
+
+Project lead reported all U01–U16 passed: 16 OK, 0 failed, 0 deferred, 0 open; no additional observations. HA OS installation, Core 2026.11.3 → 2026.12.0, backend 0.5.0 (16759dd), frontend 0.1.0 (dbd3b36), unchanged. Previous Core version supplied in the baseline screenshot. Fresh external backup, entry and entity retention, scenes and payloads, OEM catalog and API, light controls, editors, all operating modes including offline restart, non-admin permissions, themes and logs confirmed by operator. The separately deferred restricted-user negative write test is not closed by this report. Full HA backup restoration, clean installation, uninstall and managed HACS download remain unverified. Combined practical acceptance: 106/107, including collective T01 confirmation; one deferred, zero reported failures. The existing external HA Testbench was reviewed and is not an isolated HA installation manager; no additional work package or changes to it. E2c.8e.10 approved; final publication remains a separate gate.
+
