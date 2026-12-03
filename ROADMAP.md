@@ -22,3 +22,5 @@
 - Backend 0.4.2 scene identity fix is the baseline; no functional change in this documentation branch.
 - E2c.5b flags and proposed E2c.5d OEM moods: research handoff in [docs/oem-catalog-research.md](docs/oem-catalog-research.md). Verify source/readback evidence and redistribution permissions before implementing a device-capability-aware immutable catalog.
 - Coordinate catalog API and compatibility with lovelace-ledvance-lights after E2c.6d editor consolidation; separate approval for implementation and release.
+
+- B01 accepted; normalized 145-entry DE/EN catalog approved for repository inclusion by the project lead on 2026-12-03. B02 data resource and production-codec regression tests added; runtime integration and confirmed product profile remain pending. See the research handoff for provenance and evidence limits. No merge or release authorized.

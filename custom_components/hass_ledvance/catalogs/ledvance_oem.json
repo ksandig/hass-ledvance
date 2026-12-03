@@ -1,0 +1,1456 @@
+{
+  "schema": 1,
+  "profile": "ledvance-standard-dp25-rgbw-v1",
+  "entries": [
+    {
+      "id": "ledvance:flag:e7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Bayer 04 Leverkusen",
+        "de": "Bayer 04 Leverkusen"
+      },
+      "payload": "e74b4b01003c03e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ff",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Germany",
+        "de": "Deutschland"
+      },
+      "payload": "ff4b4b01000000000000000000004b4b01016803e803e8000000004b4b01003003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:fe",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Belgium",
+        "de": "Belgien"
+      },
+      "payload": "fe4b4b01000000000000000000004b4b01003003e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:fd",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "France",
+        "de": "Frankreich"
+      },
+      "payload": "fd4b4b0100d403e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:fc",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Portugal",
+        "de": "Portugal"
+      },
+      "payload": "fc4b4b01007803e80280000000004b4b01016803e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:fb",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Scotland",
+        "de": "Schottland"
+      },
+      "payload": "fb4b4b0100d103e803e8000000004b4b010000000003e8000000004b4b0100d103e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:fa",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Spain",
+        "de": "Spanien"
+      },
+      "payload": "fa4b4b01016803e803e8000000004b4b01002f03e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Turkey",
+        "de": "Türkei"
+      },
+      "payload": "f94b4b010000000003e8000000004b4b01016803e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Austria",
+        "de": "Österreich"
+      },
+      "payload": "f84b4b01016803e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "England",
+        "de": "England"
+      },
+      "payload": "f74b4b010000000003e8000000004b4b01016803e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:f6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Hungary",
+        "de": "Ungarn"
+      },
+      "payload": "f64b4b01016803e803e8000000004b4b010000000003e8000000004b4b01007803e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:f5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Slovakia",
+        "de": "Slowakei"
+      },
+      "payload": "f54b4b010000000003e8000000004b4b0100d503e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Albania",
+        "de": "Albanien"
+      },
+      "payload": "f44b4b01016803e803e8000000004b4b01000000000000000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Denmark",
+        "de": "Dänemark"
+      },
+      "payload": "f34b4b01016803e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Netherlands",
+        "de": "Niederlande"
+      },
+      "payload": "f24b4b01016803e803e8000000004b4b010000000003e8000000004b4b0100d903e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Romania",
+        "de": "Rumänien"
+      },
+      "payload": "f14b4b0100db03e803e8000000004b4b010030038e03e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:f0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Switzerland",
+        "de": "Schweiz"
+      },
+      "payload": "f04b4b01016803e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ef",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Serbia",
+        "de": "Serbien"
+      },
+      "payload": "ef4b4b01016803e803e8000000004b4b0100d203e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:ee",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Italy",
+        "de": "Italien"
+      },
+      "payload": "ee4b4b01007803e80280000000004b4b0100d4002803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ed",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Czechia",
+        "de": "Tschechische Republik"
+      },
+      "payload": "ed4b4b0100d303e803e8000000004b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ec",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Slovenia",
+        "de": "Slowenien"
+      },
+      "payload": "ec4b4b010000000003e8000000004b4b0100d903e803e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:eb",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Croatia",
+        "de": "Kroatien"
+      },
+      "payload": "eb4b4b01016803e803e8000000004b4b010000000003e8000000004b4b0100dc037a03e800000000"
+    },
+    {
+      "id": "ledvance:flag:ea",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Sweden",
+        "de": "Schweden"
+      },
+      "payload": "ea4b4b0100c903e803e8000000004b4b01003003de03e8000000004b4b0100c903e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Norway",
+        "de": "Norwegen"
+      },
+      "payload": "e94b4b01016803e803e8000000004b4b010000000003e8000000004b4b0100da03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Poland",
+        "de": "Polen"
+      },
+      "payload": "e84b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Ukraine",
+        "de": "Ukraine"
+      },
+      "payload": "e64b4b0100d303e803e8000000004b4b01003203e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Great Britain",
+        "de": "Großbritannien"
+      },
+      "payload": "e54b4b0100cd03e803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Ireland",
+        "de": "Irland"
+      },
+      "payload": "e44b4b01009303e80280000000004b4b010000000003e8000000004b4b01002d03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Israel",
+        "de": "Israel"
+      },
+      "payload": "e34b4b0100d2028a03e8000000004b4b010000000003e8000000004b4b0100d2028a03e800000000"
+    },
+    {
+      "id": "ledvance:flag:e2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "United States of America",
+        "de": "USA"
+      },
+      "payload": "e24b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100d2030c03e800000000"
+    },
+    {
+      "id": "ledvance:flag:e1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Canada",
+        "de": "Kanada"
+      },
+      "payload": "e14b4b01000003e803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:e0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Mexico",
+        "de": "Mexiko"
+      },
+      "payload": "e04b4b01006702da0280000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:df",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Saudi Arabia",
+        "de": "Saudi-Arabien"
+      },
+      "payload": "df4b4b01006702da0280000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:de",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "United Arab Emirates",
+        "de": "Vereinigte Arabische Emirate"
+      },
+      "payload": "de4b4b01000003e803e8000000004b4b01006702da0280000000004b4b010000000003e8000000004b4b0100000000000000000000"
+    },
+    {
+      "id": "ledvance:flag:dd",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Australia",
+        "de": "Australien"
+      },
+      "payload": "dd4b4b0100c7034803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:dc",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Japan",
+        "de": "Japan"
+      },
+      "payload": "dc4b4b010000000003e8000000004b4b01016803e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:db",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Brazil",
+        "de": "Brasilien"
+      },
+      "payload": "db4b4b010000000003e8000000004b4b01009303e80280000000004b4b01003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:da",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Argentina",
+        "de": "Argentinien"
+      },
+      "payload": "da4b4b0100d2028a03e8000000004b4b010000000003e8000000004b4b0100d2028a03e800000000"
+    },
+    {
+      "id": "ledvance:flag:d9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Afghanistan",
+        "de": "Afghanistan"
+      },
+      "payload": "d94b4b01000000000000000000004b4b01000003e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:d8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Egypt",
+        "de": "Ägypten"
+      },
+      "payload": "d84b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100000000000000000000"
+    },
+    {
+      "id": "ledvance:flag:d7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Ethiopia",
+        "de": "Äthiopien"
+      },
+      "payload": "d74b4b01009303e80280000000004b4b01003c03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:d6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Barbados",
+        "de": "Barbados"
+      },
+      "payload": "d64b4b0100dc03e803e8000000004b4b01003c03e803e8000000004b4b0100dc03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:d5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Bolivia",
+        "de": "Bolivien"
+      },
+      "payload": "d54b4b01000003e803e8000000004b4b01003c03e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:d4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "China",
+        "de": "China"
+      },
+      "payload": "d44b4b01000003e803e8000000004b4b01003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:d3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Ecuador",
+        "de": "Ecuador"
+      },
+      "payload": "d34b4b01003c03e803e8000000004b4b0100d2030c03e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:d2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "El Salvador",
+        "de": "El Salvador"
+      },
+      "payload": "d24b4b0100cd03e803e8000000004b4b010000000003e8000000004b4b0100cd03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:d1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Côte d'Ivoire",
+        "de": "Elfenbeinküste"
+      },
+      "payload": "d14b4b01002d03e803e8000000004b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:d0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Ghana",
+        "de": "Ghana"
+      },
+      "payload": "d04b4b01000003e803e8000000004b4b01003c03e803e8000000004b4b0100800302028000000000"
+    },
+    {
+      "id": "ledvance:flag:cf",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Greenland",
+        "de": "Grönland"
+      },
+      "payload": "cf4b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ce",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Guatemala",
+        "de": "Guatemala"
+      },
+      "payload": "ce4b4b0100c403e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:cd",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Hong Kong SAR (China)",
+        "de": "Hongkong"
+      },
+      "payload": "cd4b4b01000003e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:cc",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "India",
+        "de": "Indien"
+      },
+      "payload": "cc4b4b01002d03e803e8000000004b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:cb",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Indonesia",
+        "de": "Indonesien"
+      },
+      "payload": "cb4b4b01000003e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:ca",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Iran",
+        "de": "Iran"
+      },
+      "payload": "ca4b4b01009303e80280000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Iceland",
+        "de": "Island"
+      },
+      "payload": "c94b4b0100cd03e803e8000000004b4b01000003e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:c8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Jamaica",
+        "de": "Jamaika"
+      },
+      "payload": "c84b4b01009303e80280000000004b4b01000000000000000000004b4b01003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Cyprus",
+        "de": "Zypern"
+      },
+      "payload": "c74b4b01002d03e803e8000000004b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:c6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Qatar",
+        "de": "Katar"
+      },
+      "payload": "c64b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Kenya",
+        "de": "Kenia"
+      },
+      "payload": "c54b4b01000000000000000000004b4b01000003e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:c4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Colombia",
+        "de": "Kolumbien"
+      },
+      "payload": "c44b4b01003c03e803e8000000004b4b0100d2030c03e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Congo (Brazzaville)",
+        "de": "Kongo-Brazzaville"
+      },
+      "payload": "c34b4b01009303e80280000000004b4b01003c03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Cuba",
+        "de": "Kuba"
+      },
+      "payload": "c24b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100d2030c03e800000000"
+    },
+    {
+      "id": "ledvance:flag:c1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Latvia",
+        "de": "Lettland"
+      },
+      "payload": "c14b4b01000003e803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:c0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Libya",
+        "de": "Libyen"
+      },
+      "payload": "c04b4b01000003e803e8000000004b4b01000000000000000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:bf",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Lithuania",
+        "de": "Litauen"
+      },
+      "payload": "bf4b4b01003c03e803e8000000004b4b01009303e80280000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:be",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Luxembourg",
+        "de": "Luxemburg"
+      },
+      "payload": "be4b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100c403e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:bd",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Madagascar",
+        "de": "Madagaskar"
+      },
+      "payload": "bd4b4b010000000003e8000000004b4b01000003e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:bc",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Malta",
+        "de": "Malta"
+      },
+      "payload": "bc4b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:bb",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Morocco",
+        "de": "Marokko"
+      },
+      "payload": "bb4b4b01000003e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:ba",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Vietnam",
+        "de": "Vietnam"
+      },
+      "payload": "ba4b4b01000003e803e8000000004b4b01003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:b9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Namibia",
+        "de": "Namibia"
+      },
+      "payload": "b94b4b0100dc03e803e8000000004b4b01003c03e803e8000000004b4b010000000003e8000000004b4b01000003e803e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:b8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "New Zealand",
+        "de": "Neuseeland"
+      },
+      "payload": "b84b4b0100dc03e803e8000000004b4b01000003e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:b7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Nigeria",
+        "de": "Nigeria"
+      },
+      "payload": "b74b4b01009303e80280000000004b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:b6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Pakistan",
+        "de": "Pakistan"
+      },
+      "payload": "b64b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:b5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Palestine",
+        "de": "Palästina"
+      },
+      "payload": "b54b4b01000003e803e8000000004b4b01000000000000000000004b4b010000000003e8000000004b4b01009303e8028000000000"
+    },
+    {
+      "id": "ledvance:flag:b4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Paraguay",
+        "de": "Paraguay"
+      },
+      "payload": "b44b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100cd03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:b3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Peru",
+        "de": "Peru"
+      },
+      "payload": "b34b4b01000003e803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:b2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Philippines",
+        "de": "Philippinen"
+      },
+      "payload": "b24b4b010000000003e8000000004b4b0100cd03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:b1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Puerto Rico",
+        "de": "Puerto Rico"
+      },
+      "payload": "b14b4b0100cd03e803e8000000004b4b010000000003e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:b0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Russia",
+        "de": "Russland"
+      },
+      "payload": "b04b4b010000000003e8000000004b4b0100cd03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:af",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "South Africa",
+        "de": "Südafrika"
+      },
+      "payload": "af4b4b01000003e803e8000000004b4b010000000003e8000000004b4b01009303e80280000000004b4b0100cd03e803e8000000004b4b01003c03e803e8000000004b4b0100000000000000000000"
+    },
+    {
+      "id": "ledvance:flag:ae",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Syria",
+        "de": "Syrien"
+      },
+      "payload": "ae4b4b01000003e803e8000000004b4b010000000003e8000000004b4b01009303e80280000000004b4b0100000000000000000000"
+    },
+    {
+      "id": "ledvance:flag:ad",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Thailand",
+        "de": "Thailand"
+      },
+      "payload": "ad4b4b01000003e803e8000000004b4b010000000003e8000000004b4b0100cd03e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:ac",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Tunisia",
+        "de": "Tunesien"
+      },
+      "payload": "ac4b4b01000003e803e8000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:ab",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Uganda",
+        "de": "Uganda"
+      },
+      "payload": "ab4b4b01000000000000000000004b4b01003c03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:aa",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Uruguay",
+        "de": "Uruguay"
+      },
+      "payload": "aa4b4b0100cd03e803e8000000004b4b010000000003e8000000004b4b01003c03e803e8000000004b4b01001403e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:a9",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Venezuela",
+        "de": "Venezuela"
+      },
+      "payload": "a94b4b01003c03e803e8000000004b4b0100cd03e803e8000000004b4b01000003e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:a8",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Jordan",
+        "de": "Jordanien"
+      },
+      "payload": "a84b4b0101610398032a000000004b4b01000000000000000000004b4b010000000003e8000000004b4b01009603e801e000000000"
+    },
+    {
+      "id": "ledvance:flag:a7",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Cape Verde",
+        "de": "Kapverden"
+      },
+      "payload": "a74b4b0100da03e8028a000000004b4b010000000003e8000000004b4b010164031603ac000000004b4b01003103e803e800000000"
+    },
+    {
+      "id": "ledvance:flag:a6",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Panama",
+        "de": "Panama"
+      },
+      "payload": "a64b4b01016603980352000000004b4b010000000003e8000000004b4b0100db0398015400000000"
+    },
+    {
+      "id": "ledvance:flag:a5",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Northern Ireland",
+        "de": "Nordirland"
+      },
+      "payload": "a54b4b010000000003e8000000004b4b01000003e80334000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:a4",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Wales",
+        "de": "Wales"
+      },
+      "payload": "a44b4b010000000003e8000000004b4b01015e0398030c000000004b4b01008e03e802b200000000"
+    },
+    {
+      "id": "ledvance:flag:a3",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Bosnia and Herzegovina",
+        "de": "Bosnien und Herzegowina"
+      },
+      "payload": "a34b4b01003003e803e8000000004b4b0100d603e801a4000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:a2",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "North Macedonia",
+        "de": "Nordmazedonien"
+      },
+      "payload": "a24b4b01016603520352000000004b4b010038032a03ca00000000"
+    },
+    {
+      "id": "ledvance:flag:a1",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Werder Bremen",
+        "de": "Werder Bremen"
+      },
+      "payload": "a14b4b0100a003200154000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:a0",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Korea",
+        "de": "Korea"
+      },
+      "payload": "a04b4b0100d503a20320000000004b4b010163030c0320000000004b4b010000000003e800000000"
+    },
+    {
+      "id": "ledvance:flag:9f",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Haiti",
+        "de": "Haiti"
+      },
+      "payload": "9f4b4b010000000003e8000000004b4b01015d03980334000000004b4b0100e403e8026c00000000"
+    },
+    {
+      "id": "ledvance:flag:9e",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Curacao",
+        "de": "Curacao"
+      },
+      "payload": "9e4b4b010000000003e8000000004b4b010038039803d4000000004b4b0100dc03e801f400000000"
+    },
+    {
+      "id": "ledvance:flag:9d",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Senegal",
+        "de": "Senegal"
+      },
+      "payload": "9d4b4b0101660370037a000000004b4b01003802e403de000000004b4b01009403e8020800000000"
+    },
+    {
+      "id": "ledvance:flag:9c",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Algeria",
+        "de": "Algerien"
+      },
+      "payload": "9c4b4b01015d03980334000000004b4b010000000003e8000000004b4b01009603e8019000000000"
+    },
+    {
+      "id": "ledvance:flag:9b",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Uzbekistan",
+        "de": "Usbekistan"
+      },
+      "payload": "9b4b4b01006d02f802b2000000004b4b010000000003e8000000004b4b0100cf03e8032a00000000"
+    },
+    {
+      "id": "ledvance:flag:9a",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Iraq",
+        "de": "Irak"
+      },
+      "payload": "9a4b4b01009603e801e0000000004b4b01000000000000000000004b4b010000000003e8000000004b4b0101610398032a00000000"
+    },
+    {
+      "id": "ledvance:flag:99",
+      "source": "builtin",
+      "category": "flag",
+      "names": {
+        "en": "Congo (Kinshasa)",
+        "de": "Kongo-Kinshasa"
+      },
+      "payload": "994b4b010164031603ac000000004b4b01003103e803e8000000004b4b0100c803e8031600000000"
+    },
+    {
+      "id": "ledvance:mood:00",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Goodnight",
+        "de": "Gute Nacht"
+      },
+      "payload": "000e0d0000000000000000c80000"
+    },
+    {
+      "id": "ledvance:mood:01",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Read",
+        "de": "Lesen"
+      },
+      "payload": "010e0d0000000000000003e801f4"
+    },
+    {
+      "id": "ledvance:mood:02",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Work",
+        "de": "Arbeit"
+      },
+      "payload": "020e0d0000000000000003e803e8"
+    },
+    {
+      "id": "ledvance:mood:03",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Leisure",
+        "de": "Freizeit"
+      },
+      "payload": "030e0d0000000000000001f401f4"
+    },
+    {
+      "id": "ledvance:mood:06",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "White mode",
+        "de": "Weiß-Modus"
+      },
+      "payload": "0646460100000000000003e8000046460100000000000003e8019046460100000000000003e803e8"
+    },
+    {
+      "id": "ledvance:mood:07",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Enchanted Forest",
+        "de": "Zauberwald"
+      },
+      "payload": "074b4b02007802f80226000000004b4b02003303e803e8000000004b4b02007803e8018600000000"
+    },
+    {
+      "id": "ledvance:mood:08",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Desert Oasis",
+        "de": "Wüstenoase"
+      },
+      "payload": "084b4b020022014a0334000000004b4b02001002b203e8000000004b4b02001003e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:09",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Pastel Dreams",
+        "de": "Pastellträume"
+      },
+      "payload": "094b4b02014b00c803e8000000004b4b0200b4010403a2000000004b4b02001c010e03e800000000"
+    },
+    {
+      "id": "ledvance:mood:0a",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Autumn Breeze",
+        "de": "Herbstbrise"
+      },
+      "payload": "0a4b4b02002b03520352000000004b4b020000032a02bc000000004b4b02002703e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:0b",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Mystic Waters",
+        "de": "Mystische Gewässer"
+      },
+      "payload": "0b4b4b0200c303e803e8000000004b4b0200a001f403e8000000004b4b0200f0030c01b800000000"
+    },
+    {
+      "id": "ledvance:mood:0c",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Citrus Splash",
+        "de": "Zitrusspritzer"
+      },
+      "payload": "0c4b4b02003c03e803e8000000004b4b02002703e803e8000000004b4b02001003e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:0d",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Urban Sunrise",
+        "de": "Urbaner Sonnenaufgang"
+      },
+      "payload": "0d4b4b02000902d003e8000000004b4b020026012203e8000000004b4b02003303e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:0e",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Winter Wonderland",
+        "de": "Winterwunderland"
+      },
+      "payload": "0e4b4b0200bb00e60384000000004b4b020000001403e8000000004b4b020000000002ee00000000"
+    },
+    {
+      "id": "ledvance:mood:0f",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Tropical Twilight",
+        "de": "Tropische Dämmerung"
+      },
+      "payload": "0f4b4b02014a024e03e8000000004b4b02002703e803e8000000004b4b0200b403e801f400000000"
+    },
+    {
+      "id": "ledvance:mood:10",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Celestial Symphony",
+        "de": "Himmlische Symphonie"
+      },
+      "payload": "104b4b0200d2037003e8000000004b4b020000000003e8000000004b4b02003303e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:11",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Summer Sorbet",
+        "de": "Sommersorbet"
+      },
+      "payload": "114b4b02015e00fa03e8000000004b4b020011020803e8000000004b4b02003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:12",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Haunted Mansion",
+        "de": "Geisterhaus"
+      },
+      "payload": "124b4b02012c03e801f4000000004b4b0200b403e803e8000000004b4b02002703e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:13",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Golden Hour",
+        "de": "Goldene Stunde"
+      },
+      "payload": "134b4b02003303e803e8000000004b4b02002103e803e8000000004b4b020026012203e800000000"
+    },
+    {
+      "id": "ledvance:mood:14",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Emerald Isle",
+        "de": "Smaragdinsel"
+      },
+      "payload": "144b4b02007803e801f4000000004b4b020092029e0226000000004b4b02005a03e803de00000000"
+    },
+    {
+      "id": "ledvance:mood:15",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Techno Beat",
+        "de": "Techno Beat"
+      },
+      "payload": "154b4b0200b403e803e8000000004b4b02012c03e803e8000000004b4b02003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:16",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Vintage Glamour",
+        "de": "Vintage Glamour"
+      },
+      "payload": "164b4b02003303e803e8000000004b4b02012c03e801f4000000004b4b02015e00fa03e800000000"
+    },
+    {
+      "id": "ledvance:mood:17",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Electric Dreams",
+        "de": "Elektrische Träume"
+      },
+      "payload": "174b4b02012c03e803e8000000004b4b0200b403e803e8000000004b4b02002703e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:18",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Safari Sunset",
+        "de": "Safari Sonnenuntergang"
+      },
+      "payload": "184b4b02001003e803e8000000004b4b02001d02b203e8000000004b4b02002b0352035200000000"
+    },
+    {
+      "id": "ledvance:mood:19",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Candyland Carnival",
+        "de": "Candyland Karneval"
+      },
+      "payload": "194b4b02012c03e803e8000000004b4b02002703e803e8000000004b4b02003c03e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:1a",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Midnight Serenade",
+        "de": "Mitternachtsserenade"
+      },
+      "payload": "1a4b4b0200f0030c01b8000000004b4b0200b4019a0136000000004b4b0200f0005003d400000000"
+    },
+    {
+      "id": "ledvance:mood:1b",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Sunset Glow",
+        "de": "Sonnenuntergangsglühen"
+      },
+      "payload": "1b4b4b02001e03e803e8000000004b4b02003003e803e8000000004b4b020000032003e800000000"
+    },
+    {
+      "id": "ledvance:mood:1c",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Forest Canopy",
+        "de": "Blätterdach"
+      },
+      "payload": "1c4b4b02007803e80190000000004b4b020078029e0258000000004b4b02001e029e025800000000"
+    },
+    {
+      "id": "ledvance:mood:1d",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Rainbow Burst",
+        "de": "Regenbogenexplosion"
+      },
+      "payload": "1d4b4b02000003e803e8000000004b4b02002703e803e8000000004b4b02003c03e803e8000000004b4b02007803e803e8000000004b4b0200d203e803e8000000004b4b02011103e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:1e",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "City Lights",
+        "de": "Lichter der Stadt"
+      },
+      "payload": "1e4b4b02012c03e803e8000000004b4b02003c03e803e8000000004b4b0200b403e803e8000000004b4b02001803e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:1f",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Dreamscape",
+        "de": "Traumlandschaft"
+      },
+      "payload": "1f4b4b02012c00c803e8000000004b4b0200f000c803e8000000004b4b02003c00c803e8000000004b4b0200b400c803e800000000"
+    },
+    {
+      "id": "ledvance:mood:20",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Northern Lights",
+        "de": "Nordlicht"
+      },
+      "payload": "204b4b02009603e803e8000000004b4b0200d203e803e8000000004b4b02010e03e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:21",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Tropical Paradise",
+        "de": "Tropisches Paradies"
+      },
+      "payload": "214b4b020140025803e8000000004b4b02001e032003e8000000004b4b02003c025803e800000000"
+    },
+    {
+      "id": "ledvance:mood:22",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Fire and Ice",
+        "de": "Feuer und Eis"
+      },
+      "payload": "224b4b02001803e803e8000000004b4b020000000003e8000000004b4b0200d803e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:23",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Galactic Voyage",
+        "de": "Galaktische Reise"
+      },
+      "payload": "234b4b0200f003e80190000000004b4b02010e03e80190000000004b4b020000000003e800000000"
+    },
+    {
+      "id": "ledvance:mood:24",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Ocean Wave",
+        "de": "Meereswelle"
+      },
+      "payload": "244b4b0200d203e803e8000000004b4b0200b403e803e8000000004b4b02009603e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:25",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Aurora Flow",
+        "de": "Aurora Flow"
+      },
+      "payload": "251e1e0200a001f40226000000001e1e0200c303e80226000000001e1e02011303e80226000000001e1e0200780190022600000000"
+    },
+    {
+      "id": "ledvance:mood:26",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Sunset Drift",
+        "de": "Sonnenuntergangsdrift"
+      },
+      "payload": "26141402001702e401c200000000141402002302d001c200000000141402001e016801c2000000001414020001028001c200000000"
+    },
+    {
+      "id": "ledvance:mood:27",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Cyberpunk Pulse",
+        "de": "Cyberpunk Pulse"
+      },
+      "payload": "27555501012c03e803520000000055550100b403e8035200000000555501010f032a03520000000055550101480398035200000000"
+    },
+    {
+      "id": "ledvance:mood:28",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Ocean Wave",
+        "de": "Meereswelle"
+      },
+      "payload": "2828280200d2037002260000000028280200b503e802260000000028280200b1033402260000000028280200f003e8022600000000"
+    },
+    {
+      "id": "ledvance:mood:29",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Forest Breathing",
+        "de": "Waldatmung"
+      },
+      "payload": "290f0f02007802f8015e000000000f0f02005002ee015e000000000f0f0200520230015e000000000f0f0200540334015e00000000"
+    },
+    {
+      "id": "ledvance:mood:2a",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Party Spectrum",
+        "de": "Party Spectrum"
+      },
+      "payload": "2a505001000003e803e800000000505001007803e803e80000000050500100f003e803e800000000505001003c03e803e800000000505001012c03e803e800000000"
+    },
+    {
+      "id": "ledvance:mood:2b",
+      "source": "builtin",
+      "category": "mood",
+      "names": {
+        "en": "Night Gradient",
+        "de": "Nachtverlauf"
+      },
+      "payload": "2b32320200f0030c012c00000000323202011303e8012c0000000032320200b4019a012c00000000"
+    }
+  ]
+}
