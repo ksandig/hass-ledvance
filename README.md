@@ -1,5 +1,13 @@
 # HASS Ledvance — local-first Home Assistant integration
 
+[![HACS Validation](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml)
+[![Hassfest](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml)
+[![Tests](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml)
+[![Scene tests](https://github.com/ksandig/hass-ledvance/actions/workflows/scene-tests.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/scene-tests.yml)
+[![Minimum HA](https://github.com/ksandig/hass-ledvance/actions/workflows/minimum-ha.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/minimum-ha.yml)
+[![HA 2026.12](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml)
+[![Release candidate](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml)
+
 Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with local control preferred and cloud access optional after initialization.
 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
@@ -19,7 +27,7 @@ Independent development of [buggedcom/hass-ledvance](https://github.com/buggedco
 
 ## Requirements and device support
 
-The planned 0.5.0 release requires Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0 and 2026.2.3. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
+The planned 0.5.0 release requires Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
 
 Initial setup needs a LEDVANCE account and internet access to obtain device metadata, including local keys and schemas. No separate Tuya developer account is required. Local control requires network reachability from the HA host.
 
@@ -37,7 +45,7 @@ For published releases:
 
 For manual installation, copy the selected release's `custom_components/hass_ledvance` directory into the HA configuration directory's `custom_components` folder, then restart.
 
-Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. The historical upstream-to-fork 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, clean installation, full backup restore and managed download remain separate checks.
+Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. The historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, clean installation, full backup restore and managed download remain separate checks.
 
 ## Operating modes
 
@@ -57,7 +65,7 @@ Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github
 
 The bundled OEM catalog is separate from cached Tuya presets. OEM templates are immutable; copy them to user scenes to edit. User scenes are shared per configuration entry. Saving does not activate a scene. Tuya catalog refresh is available in Hybrid or Cloud-only mode.
 
-See [scene engine, permissions and actions](docs/scene-engine.md) and the companion [screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/images/README.md). The gallery illustrates the tested card; the original assets are staged for upload.
+See [scene engine, permissions and actions](docs/scene-engine.md) and the companion [screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/images/README.md). The gallery illustrates the tested card; all eight original assets are present and match the recorded Git blob IDs.
 
 ## Limitations and support
 
@@ -80,7 +88,7 @@ Report issues with the integration version, HA version, operating mode, device m
 - [Roadmap](ROADMAP.md)
 - [Packaging acceptance](docs/e2c8c-packaging-acceptance.md)
 - [Practical installation and rollback acceptance](docs/e2c8e-practical-acceptance.md)
-- [HA 2026.12.0 upgrade preparation](docs/e2c8e-ha-upgrade.md)
+- [HA 2026.12.0 upgrade acceptance](docs/e2c8e-ha-upgrade.md)
 
 For architecture, local tests, CI and candidate packaging, see the [developer guide](docs/development.md). Automated tests complement real-device testing. Candidate CI artifacts are not published releases.
 
