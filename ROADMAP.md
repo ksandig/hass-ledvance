@@ -33,3 +33,7 @@
 
 - Removed the advisory block-count issue from default scene validation. The explicit device-specific `max_blocks` option still enforces a supplied limit.
 - Scene decode, encode and storage retain all DP25 blocks. The card warns only on DP25 import above eight blocks. See the [F13 report](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/f13-colour-block-warning.md).
+
+## E2c.8b build and test environment
+
+- E2c.8b: completed and technically validated 2026-12-03. Reproducible frontend JS (two independent runners, identical SHA-256 and bytewise comparison), fixed Node/npm and lockfile, deterministic build identity, fixed backend Python test constraints; all validation workflows passed. See [E2c.8b report](docs/e2c8b-reproducible-build.md). Next: E2c.8c HACS packaging, subject to project lead direction. No merge or release.
