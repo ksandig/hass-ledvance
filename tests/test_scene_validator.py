@@ -47,12 +47,20 @@ class SceneValidatorTests(unittest.TestCase):
         self.assertTrue(is_valid_scene(scene))
         self.assertTrue(validate_scene(scene)[0].warning)
 
-    def test_block_limit_not_invented(self):
-        scene = Scene(4, (self.block,) * 7)
-        self.assertTrue(is_valid_scene(scene))
-        self.assertTrue(validate_scene(scene)[0].warning)
-        self.assertFalse(is_valid_scene(scene, max_blocks=6))
-        self.assertTrue(is_valid_scene(scene, max_blocks=8))
+    def test_block_count_requires_an_explicit_limit(self):
+        for count in (6, 7, 8, 9):
+            with self.subTest(count=count):
+                scene = Scene(4, (self.block,) * count)
+                self.assertEqual(validate_scene(scene), ())
+                self.assertTrue(is_valid_scene(scene))
+                issues = validate_scene(scene, max_blocks=8)
+                if count <= 8:
+                    self.assertEqual(issues, ())
+                else:
+                    self.assertEqual(len(issues), 1)
+                    self.assertEqual(issues[0].field, "blocks")
+                    self.assertFalse(issues[0].warning)
+                self.assertEqual(is_valid_scene(scene, max_blocks=8), count <= 8)
 
     def test_invalid_limit(self):
         for limit in (0, -1, True, 1.5):

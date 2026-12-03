@@ -28,3 +28,8 @@
 - B02: bundled immutable catalog loader, explicit product-ID allowlist plus DP mapping, native effects preserving existing names, shared service resolver and opt-in API-v1 list implemented. Initial B02 implementation CI passed all four workflows. Neonflex 3 m product ID 3auxeyb8jspjtof8 confirmed by project lead from HA device cache; device type and OEM profile mappings centralized in const.py. Product ID alone does not bypass schema and DP checks. Updated CI passed 4/4 workflows (211 tests, 169 subtests; 61 standalone scene tests).
 
 - B03 and B03a accepted: 34/34 and 18/18 practical checks, zero failures/open; 16/16 browser checks in each of all three modes. Final CI 4/4, 216 tests + 169 subtests, 65 standalone scene tests at f6b0627. See [acceptance report](docs/b03-acceptance.md). Proceed to frontend prototype 015; no merge or release.
+
+## F13 scene block count
+
+- Removed the advisory block-count issue from default scene validation. The explicit device-specific `max_blocks` option still enforces a supplied limit.
+- Scene decode, encode and storage retain all DP25 blocks. The card warns only on DP25 import above eight blocks. See the [F13 report](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/f13-colour-block-warning.md).

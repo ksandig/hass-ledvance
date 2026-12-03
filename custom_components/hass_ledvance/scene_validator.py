@@ -38,11 +38,6 @@ def validate_scene(
     issues: list[ValidationIssue] = []
     if max_blocks is not None and len(scene.blocks) > max_blocks:
         issues.append(ValidationIssue("blocks", f"maximum {max_blocks} blocks"))
-    elif len(scene.blocks) > 6:
-        issues.append(ValidationIssue(
-            "blocks", "more than six blocks not yet verified on Neonflex",
-            warning=True,
-        ))
     for i, block in enumerate(scene.blocks):
         if block.transition not in (Transition.STATIC, Transition.JUMP, Transition.FADE):
             issues.append(ValidationIssue("transition", "unknown transition type", i))
