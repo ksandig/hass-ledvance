@@ -37,4 +37,4 @@ The observed format consists of one header byte followed by ordered 13-byte bloc
 
 Actual transition timing and optical colour mixing depend on firmware. The card previews are illustrative, not a physical simulation. Alternate scene_data_v2 formats are not verified. See [compatibility](compatibility.md).
 
-The installed companion card demonstrated 203 available scenes in LAN-only mode on the reference installation (42 Tuya, 42 OEM moods, 103 flags, 16 user scenes). This is an example, not a guaranteed count. See [the practical acceptance report](e2c8e-practical-acceptance.md) and [the companion screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/images/README.md).
+The installed companion card demonstrated 203 available scenes in LAN-only mode on the reference installation (42 Tuya, 42 OEM moods, 103 flags, 16 user scenes). This is an example, not a guaranteed count. See [the practical acceptance report](e2c8e-practical-acceptance.md) and [the companion screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/af5775ae1b6257bd9561e82d6bc048c392a1298b/docs/images/README.md).
