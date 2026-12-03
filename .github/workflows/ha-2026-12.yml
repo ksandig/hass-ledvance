@@ -47,6 +47,25 @@ jobs:
               if original != adapted:
                   p.write_text(adapted, encoding="utf-8")
                   print("Adapted test imports:", p)
+          # Config-flow tests mock credential validation and assert entry
+          # creation/duplicate handling, not device setup. HA schedules setup
+          # automatically; isolate that boundary for this module only.
+          p = Path("tests/test_config_flow.py")
+          original = p.read_text(encoding="utf-8")
+          anchor = "# Helpers"
+          assert anchor in original
+          p.write_text(original + '''
+
+          @pytest.fixture(autouse=True)
+          def isolate_config_flow_entry_setup():
+              """Keep config-flow tests isolated from actual device transport."""
+              with patch(
+                  "custom_components.hass_ledvance.async_setup_entry",
+                  return_value=True,
+              ):
+                  yield
+          ''', encoding="utf-8")
+          print("Isolated config-flow entry setup; network guards remain enabled")
           PY
           git diff --stat
           git diff --exit-code -- custom_components pyproject.toml requirements_test.txt constraints_test.txt .github/workflows
