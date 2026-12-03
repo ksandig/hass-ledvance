@@ -1,6 +1,6 @@
 # Installation, updates and recovery
 
-This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The practical upgrade, migration and rollback checks are pending E2c.8e.
+This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Full backup restore, clean installation, upstream repository migration and managed download remain unverified.
 
 ## Before you start
 
@@ -52,7 +52,7 @@ Install the target compatible version, restart, and check the existing account e
 | .storage/core.config_entries | HA-managed configuration entries, including sensitive account data |
 | HA entity/device registries and dashboard configuration | Entity IDs, assignments and card configuration |
 
-Do not edit or delete .storage files to troubleshoot. Use HA backups and supported UI operations. Storage keys and schema versions are unchanged compared with 0.4.2; this is static evidence, not a guarantee of migration success. OEM templates are loaded from code separately from stored user scenes.
+Do not edit or delete .storage files to troubleshoot. Use HA backups and supported UI operations. Storage keys and schema versions are unchanged compared with 0.4.2; this is static evidence, supplemented by successful practical retention checks on the reference installation, not a guarantee for every installation. OEM templates are loaded from code separately from stored user scenes.
 
 ## Rollback
 
