@@ -31,7 +31,7 @@ Stop HA Core using the supported controls for your installation before replacing
 
 1. Read the target changelog and check the HA minimum version. Back up and record the baseline described above.
 2. For a HACS-managed installation, select the published update in HACS, download and restart HA. For a manual installation, use the stopped-Core directory replacement procedure.
-3. Verify that the existing config entry, devices, entity IDs, areas, automations, mode, user scenes and cached Tuya catalog are still present. Verify ordinary control and a known scene. Reload the frontend if dialog labels are stale.
+3. Verify that the existing config entry, devices, entity IDs, areas, automations, mode, user scenes and cached Tuya catalog are still present. Verify ordinary control and a known scene. Review automations and templates comparing the effect attribute as text: canonical effect names change in 0.5.0, even though compatible legacy activation aliases remain accepted. See [scene engine](scene-engine.md). Reload the frontend if dialog labels are stale.
 4. If using the companion card, update the backend first and check card compatibility before updating the card. Do not delete the entry to resolve a failed update.
 
 ## Migration from the original buggedcom repository
