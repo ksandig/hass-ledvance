@@ -50,7 +50,8 @@ async def test_readonly_scene_api(hass, hass_ws_client):
     hass.data[DOMAIN] = {"entry": coordinator}
     async_register_scene_websocket(hass)
     async_register_scene_services(hass)
-    client = await hass_ws_client(hass, user=user)
+    refresh_token = await hass.auth.async_create_refresh_token(user, client_id="https://q1.example")
+    client = await hass_ws_client(hass, access_token=hass.auth.async_create_access_token(refresh_token))
 
     async def request(message):
         await client.send_json(message)
@@ -99,7 +100,8 @@ async def test_readonly_scene_api(hass, hass_ws_client):
     # Real unprivileged user without membership in any permission group.
     denied = await hass.auth.async_create_user("Q1 no access", group_ids=[])
     assert not denied.permissions.check_entity(entity.entity_id, POLICY_READ)
-    client = await hass_ws_client(hass, user=denied)
+    refresh_token = await hass.auth.async_create_refresh_token(denied, client_id="https://q1.example")
+    client = await hass_ws_client(hass, access_token=hass.auth.async_create_access_token(refresh_token))
     devices = await request({"id": 1, "type": f"{DOMAIN}/scenes/devices"})
     assert devices["success"]
     assert devices["result"]["devices"] == []
