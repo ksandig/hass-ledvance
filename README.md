@@ -80,17 +80,7 @@ Report issues with the integration version, HA version, operating mode, device m
 - [Roadmap](ROADMAP.md)
 - [Packaging acceptance](docs/e2c8c-packaging-acceptance.md)
 
-For development, use Python 3.13.18 and the pinned test constraints:
-
-```sh
-python -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements_test.txt -c constraints_test.txt
-python -m pip check
-python -m pytest tests/ -v
-```
-
-Automated tests complement real-device testing. Candidate CI artifacts are not published releases.
+For architecture, local tests, CI and candidate packaging, see the [developer guide](docs/development.md). Automated tests complement real-device testing. Candidate CI artifacts are not published releases.
 
 ## License and credits
 
