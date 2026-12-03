@@ -12,7 +12,7 @@ OEM templates require the confirmed product profile and compatible writable scen
 
 ## Effects and permissions
 
-Use the light entity's effect selector or the standard light.turn_on action with an effect from its current effect list. Displayed names distinguish OEM moods, flags, Tuya and user scenes; German and English labels are supported. Legacy effect names and both supported locale aliases remain accepted for commands. Duplicate labels are disambiguated. Identical payloads may be indistinguishable after restart or external selection; the integration tracks confirmed scene identity only at runtime.
+Use the light entity's effect selector or the standard light.turn_on action with an effect from its current effect list. Displayed names distinguish OEM moods, flags, Tuya and user scenes; German and English labels are supported. Legacy effect names and both supported locale aliases remain accepted for commands. Duplicate labels are disambiguated. Native effect names follow the HA system language; OEM library display labels follow the requested frontend language. Automations comparing the reported effect attribute as text may need updating after upgrading from 0.4.2. For language-independent activation, use stable scene IDs with hass_ledvance.apply_scene. Identical payloads may be indistinguishable after restart or external selection; the integration tracks confirmed scene identity only at runtime.
 
 Reading and activating scenes respects HA entity read/control permissions. Shared user-library changes require an administrator or control permission for all known lights in the configuration entry. Saving a scene does not activate it.
 
