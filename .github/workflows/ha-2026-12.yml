@@ -1,0 +1,74 @@
+name: HA 2026.12 compatibility
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ha-2026-12:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14.2'
+      - name: Install separate modern HA test environment
+        run: |
+          python --version
+          python -m pip --version
+          grep -v '^pytest-homeassistant-custom-component' requirements_test.txt > /tmp/requirements-ha-2026-12.txt
+          python -m pip install 'homeassistant==2026.12.0' 'pytest-homeassistant==2026.12.0' -r /tmp/requirements-ha-2026-12.txt
+          python -m pip check
+          python -m pip freeze
+          python - <<'PY'
+          from importlib.metadata import version, PackageNotFoundError
+          assert version("homeassistant") == "2026.12.0"
+          assert version("pytest-homeassistant") == "2026.12.0"
+          try:
+              version("pytest-homeassistant-custom-component")
+          except PackageNotFoundError:
+              pass
+          else:
+              raise AssertionError("Legacy plugin must not be installed")
+          PY
+      - name: Adapt test imports only in disposable checkout
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          for p in Path("tests").rglob("*.py"):
+              original = p.read_text(encoding="utf-8")
+              adapted = original.replace('pytest_plugins = ["pytest_homeassistant_custom_component"]', '')
+              adapted = adapted.replace("pytest_homeassistant_custom_component", "pytest_homeassistant")
+              if original != adapted:
+                  p.write_text(adapted, encoding="utf-8")
+                  print("Adapted test imports:", p)
+          # Config-flow tests mock credential validation and assert entry
+          # creation/duplicate handling, not device setup. HA schedules setup
+          # automatically; isolate that boundary for this module only.
+          p = Path("tests/test_config_flow.py")
+          original = p.read_text(encoding="utf-8")
+          anchor = "# Helpers"
+          assert anchor in original
+          p.write_text(original + '''
+
+          @pytest.fixture(autouse=True)
+          def isolate_config_flow_entry_setup():
+              """Keep config-flow tests isolated from actual device transport."""
+              with patch(
+                  "custom_components.hass_ledvance.async_setup_entry",
+                  return_value=True,
+              ):
+                  yield
+          ''', encoding="utf-8")
+          print("Isolated config-flow entry setup; network guards remain enabled")
+          PY
+          git diff --stat
+          git diff --exit-code -- custom_components pyproject.toml requirements_test.txt constraints_test.txt .github/workflows
+      - name: Run full integration test suite
+        run: |
+          python -m pytest tests/ -v -p no:respx -o asyncio_mode=auto -o asyncio_default_fixture_loop_scope=function -o pythonpath=.

@@ -1,6 +1,6 @@
 # OEM catalog research — 2026-12-02
 
-Research handoff, not an implemented feature or release. Device under test: LEDVANCE SMART+ WiFi Neonflex 3 m, standard DP25 scene format. App version 2.1.49. Keep private logs, identifiers, extracted proprietary code and raw catalog data out of this repository.
+Research handoff, not an implemented feature or release. Device under test: LEDVANCE SMART+ WiFi Neonflex 3 m, standard DP25 scene format. App version 2.1.49. Keep private logs, identifiers, extracted proprietary code and raw APK resources out of this repository. See the dated B01/B02 addendum for the approved normalized data resource.
 
 ## Evidence and outstanding verification
 
@@ -23,3 +23,11 @@ A backend-owned immutable template catalog alongside existing Tuya and user scen
 5. Joint regression and release approval.
 
 Frontend prototype 014 accepted at c3ce00e (CI 88/88, reported live 139/139). Earlier combined 012/013 acceptance 90/90. Two physical tests remain open. No functional backend changes, merge or release in this research step.
+
+## B01 / B02 catalog handoff (2026-12-03)
+
+The project lead explicitly approved committing the project-normalized technical catalog to the public repository. This decision is not a legal certification. The APK, decompiled source, internal translation keys, group metadata, graphics, raw logs and device credentials are not included. The project-owned JSON schema contains stable IDs, source/category, German and English display labels, and canonical DP25 payloads. Brand and team labels identify compatible presets, not affiliation or endorsement.
+
+The pinned app 2.1.49 standard RGB panel was re-extracted offline with the independent B01 extractor. The resulting 103 flag and 42 mood definitions matched the local B01 JSON object exactly. Eleven B01 local regression tests passed. The bundled projection preserves all IDs, names, order and payload bytes; canonical row SHA256: ed9d7f4e921aa350e1a478bfdc81782ead146f0d6c9bda4825a2c32b48a9757d. Static mood timing A/B remains 14/13 as in the OEM reference, rather than observed 13/13. The original source archive and extraction utilities remain outside Git. Existing evidence limitations remain: six flags lack hardware readback and four static moods differ in timing A. No additional manual inventory required.
+
+The packaged data is not yet enabled at runtime. B02 must still implement profile gating, immutable resolver, collision-safe native effects and API-v1 opt-in, permission checks, and integration tests. No merge or release in this step.

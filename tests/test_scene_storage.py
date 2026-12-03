@@ -61,6 +61,24 @@ class StorageTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(restored.users(), (a,))
         self.assertEqual(a.payload, PAYLOAD)
 
+    async def test_long_scene_roundtrip_on_create_update_and_reload(self):
+        blocks = [f"324601{i * 30:04x}03e8015e000a00c8" for i in range(9)]
+        payload = "f1" + "".join(blocks)
+        scene = await self.store.async_create("Long scene", payload)
+        self.assertEqual(scene.payload, payload)
+
+        restored = SceneStorage(self.backend)
+        await restored.async_load()
+        self.assertEqual(restored.users(), (scene,))
+        blocks[-1] = "324602016803e8015e001400fa"
+        updated_payload = "f1" + "".join(blocks)
+        updated = await restored.async_update(scene.id, payload=updated_payload)
+        self.assertEqual(updated.payload, updated_payload)
+
+        reloaded = SceneStorage(self.backend)
+        await reloaded.async_load()
+        self.assertEqual(reloaded.users(), (updated,))
+
     async def test_catalog_cache_reload_and_isolation(self):
         result = await self.store.async_cache_catalog("device-a", self.catalog)
         self.assertEqual(len(result.presets), 42)

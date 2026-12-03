@@ -10,6 +10,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import config_validation as cv
 
 from .const import DOMAIN
+from .scene_catalog import resolve_scene
 from .scene_permissions import can_access_device, can_manage_shared_scenes
 
 _ENTRY = {vol.Required("entry_id"): cv.string}
@@ -55,8 +56,7 @@ async def async_handle_scene_service(hass: HomeAssistant, call: ServiceCall) -> 
         if service == "apply_scene":
             device_id = data["device_id"]
             scene_id = data["scene_id"]
-            scenes = (*storage.users(), *storage.catalog(device_id))
-            scene = next((s for s in scenes if s.id == scene_id), None)
+            scene = resolve_scene(coordinator, device_id, scene_id)
             if scene is None:
                 raise HomeAssistantError("Scene not found")
             await coordinator.async_apply_scene(device_id, scene.payload, scene_id=scene.id)
@@ -67,11 +67,15 @@ async def async_handle_scene_service(hass: HomeAssistant, call: ServiceCall) -> 
             )
             result = asdict(scene)
         elif service == "update_scene":
+            if not data["scene_id"].startswith("user:"):
+                raise HomeAssistantError("Only user scenes are editable")
             scene = await storage.async_update(
                 data["scene_id"], name=data.get("name"), payload=data.get("payload")
             )
             result = asdict(scene)
         elif service == "delete_scene":
+            if not data["scene_id"].startswith("user:"):
+                raise HomeAssistantError("Only user scenes are deletable")
             await storage.async_delete(data["scene_id"])
             result = {"scene_id": data["scene_id"]}
         elif service == "refresh_scene_catalog":

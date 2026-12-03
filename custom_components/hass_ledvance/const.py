@@ -91,5 +91,12 @@ FAULT_LEAKAGE_BIT     = 0x08
 # Known product IDs → device type (fallback when schema detection fails)
 KNOWN_PRODUCT_TYPES: dict[str, str] = {
     "pq860vo9ib50jhud": "switch",
+    "3auxeyb8jspjtof8": "light",  # LEDVANCE SMART+ Neonflex 3 m
     # Add more as discovered
+}
+
+# Confirmed product IDs → OEM scene catalog profile (schema checks still required)
+OEM_STANDARD_DP25_PROFILE = "ledvance-standard-dp25-rgbw-v1"
+KNOWN_PRODUCT_SCENE_PROFILES: dict[str, str] = {
+    "3auxeyb8jspjtof8": OEM_STANDARD_DP25_PROFILE,
 }

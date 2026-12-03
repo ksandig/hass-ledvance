@@ -1,0 +1,14 @@
+# E2c.8c.4 — Backend package validation
+
+Completed 2026-12-03 on feature/e2c-oem-catalog. No merge, tag or release.
+
+- Installed directory includes original MIT license (740c6ed), translations, strings, manifest, services, brand images and catalogs/ledvance_oem.json.
+- Isolated package test (85ddfde) copies only integration files to a temporary directory, invokes production catalog loader and codec in an isolated Python subprocess, verifies module paths, 103 flags + 42 moods, bilingual labels, roundtrip and canonical fingerprint ed9d7f4e921aa350e1a478bfdc81782ead146f0d6c9bda4825a2c32b48a9757d. Root and installed licenses match; RSA public-domain notice retained. This is not a full HA installation test.
+- Minimum HA 2024.11.0 probe: first blocked by ACME 2.11.0/josepy 2.3.0 incompatibility (47e9c05); test-only josepy 1.14.0 correction (1b836fb) exposed missing OptionsFlowWithReload and a readonly API fixture error. Core source comparison shows class absent in 2025.7.0 and present in 2025.8.0. No legacy shim introduced.
+- HA 2025.8.0 probe (6104983) blocked by aiodns 3.5.0/pycares 5.2.1; test-only pycares 4.9.0 and pytest-homeassistant-custom-component 0.13.269 fixed the environment (5cc2889). Python 3.13.18. Other legacy test dependencies remain resolver-selected, logged by pip freeze.
+- Validated commit 5cc28898efc3216f6cc82ad6e1b4083048dfa7ed: [minimum HA 2025.8.0: 219 passed](https://github.com/ksandig/hass-ledvance/actions/runs/47175587219); [HA 2026.2.3: 219 passed + 173 subtests](https://github.com/ksandig/hass-ledvance/actions/runs/47175587265); [66 standalone scene tests](https://github.com/ksandig/hass-ledvance/actions/runs/47175587205); [Hassfest](https://github.com/ksandig/hass-ledvance/actions/runs/47175587207); [HACS](https://github.com/ksandig/hass-ledvance/actions/runs/47175587182). Both pip checks clean. Codecov version lookup warning nonblocking.
+- hacs.json minimum updated to 2025.8.0 at e10f828. Runtime manifest remains 0.4.2, requirements unchanged. Intermediate HA releases not individually certified.
+- Upgrade review against published 0.4.2: scene_storage.py, scene_storage_ha.py and config_flow.py identical. Config entry version, device and scene Store keys and versions unchanged (1); scene schema 1. Persistent .storage/hass_ledvance.<entry_id>.devices, .storage/hass_ledvance.<entry_id>.scenes and core.config_entries outside replaced integration directory. OEM templates loaded separately without copying into user scenes. Static compatibility evidence only; real upgrade, backup, rollback and data retention acceptance remain E2c.8e.
+- OEM provenance and redistribution limitations remain as recorded in docs/oem-catalog-research.md. No legal certification.
+
+Next: E2c.8c.5 candidate artifacts only; publication remains separately gated.

@@ -12,6 +12,7 @@ from .scene_permissions import entity_id_for, can_access_device, can_manage_shar
 from .const import DOMAIN, MODE_LAN_ONLY
 from .scene_codec import Scene, SceneBlock, decode_scene, encode_scene
 from .scene_commands import supports_scene
+from .scene_catalog import builtins_for, device_profile
 from .scene_effects import scene_effects, active_effect
 from .scene_validator import validate_scene
 from .schema_parser import get_enum_range
@@ -54,6 +55,7 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
                 "available": device.is_online,
                 "mode": coordinator.mode,
                 "storage_available": coordinator.scene_storage is not None,
+                "builtin_catalog_profile": device_profile(device) if builtins_for(coordinator, device) else None,
                 "cloud_refresh_allowed": coordinator.mode != MODE_LAN_ONLY and can_access_device(hass, connection.user, entry_id, device_id, POLICY_CONTROL),
                 "can_control": can_access_device(hass, connection.user, entry_id, device_id, POLICY_CONTROL),
                 "can_manage_scenes": can_manage_shared_scenes(hass, connection.user, entry_id, coordinator),
@@ -65,6 +67,8 @@ def ws_devices(hass: HomeAssistant, connection, msg: dict) -> None:
     vol.Required("type"): f"{_PREFIX}/list",
     vol.Required("entry_id"): str,
     vol.Required("device_id"): str,
+    vol.Optional("include_builtin", default=False): bool,
+    vol.Optional("language", default="en"): str,
 })
 @callback
 def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
@@ -83,7 +87,9 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
     if storage is None:
         connection.send_error(msg["id"], "storage_unavailable", "Scene storage unavailable")
         return
-    effects = scene_effects(storage, device.device_id, [m for m in get_enum_range(device.schema, "work_mode") if m not in ("white", "colour")])
+    builtins = builtins_for(coordinator, device)
+    effects = scene_effects(storage, device.device_id, [m for m in get_enum_range(device.schema, "work_mode") if m not in ("white", "colour")], builtins,
+                            language=getattr(hass.config, "language", "en"))
     effect_names = {effect.id: name for name, effect in effects.items()}
     scenes = [
         {"id": p.id, "name": p.name, "source": "tuya", "category": p.category,
@@ -94,6 +100,11 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
          "effect": effect_names.get(p.id), **_describe(p.payload)}
         for p in storage.users()
     ]
+    if msg.get("include_builtin", False):
+        scenes.extend({"id": p.id, "name": p.name_for(msg.get("language", "en")),
+                       "source": "builtin", "category": p.category,
+                       "effect": effect_names.get(p.id), **_describe(p.payload)}
+                      for p in builtins)
     mapping = device.dps_map
     raw = device.dps.get(str(mapping["scene_data"]))
     mode = device.dps.get(str(mapping["work_mode"]))

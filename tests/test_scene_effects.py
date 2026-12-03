@@ -8,7 +8,7 @@ root = Path(__file__).resolve().parents[1] / "custom_components/hass_ledvance"
 package = types.ModuleType("_scene_effects_test")
 package.__path__ = [str(root)]
 sys.modules[package.__name__] = package
-from _scene_effects_test.scene_effects import scene_effects, active_effect, SceneIdentity
+from _scene_effects_test.scene_effects import scene_effects, scene_effect_aliases, legacy_scene_effects, active_effect, SceneIdentity
 
 A = "010d0d0000000000000003e801f4"
 B = "010d0d0000000000000003e803e8"
@@ -33,8 +33,8 @@ class Storage:
 class SceneEffectTests(unittest.TestCase):
     def test_device_catalog_and_user_scenes(self):
         storage = Storage([entry("user:1", "Own", A)], [entry("tuya:1", "Read", B)])
-        self.assertEqual(list(scene_effects(storage, "a", ["scene", "music"])), ["Read", "Own"])
-        self.assertEqual(list(scene_effects(storage, "b", ["scene", "music"])), ["Own"])
+        self.assertEqual(list(scene_effects(storage, "a", ["scene", "music"])), ["Tuya - Read", "custom - Own"])
+        self.assertEqual(list(scene_effects(storage, "b", ["scene", "music"])), ["custom - Own"])
 
     def test_collision_and_reserved_names(self):
         storage = Storage([entry("user:1", "scene", A), entry("user:2", "Read", A),
@@ -48,8 +48,8 @@ class SceneEffectTests(unittest.TestCase):
     def test_full_payload_match(self):
         storage = Storage([entry("user:1", "Own", A), entry("user:2", "Other", B)])
         result = scene_effects(storage, "a", ["scene"])
-        self.assertEqual(active_effect(A.upper(), result), "Own")
-        self.assertEqual(active_effect(B, result), "Other")
+        self.assertEqual(active_effect(A.upper(), result), "custom - Own")
+        self.assertEqual(active_effect(B, result), "custom - Other")
         self.assertEqual(active_effect(None, result), "scene")
 
     def test_ambiguous_payload(self):
@@ -66,11 +66,11 @@ class SceneEffectTests(unittest.TestCase):
         effects = scene_effects(storage, "a", ["scene"])
         identity = SceneIdentity()
         identity.accepted("a", "user:2", A, lan=True)
-        self.assertEqual(active_effect(A, effects, identity.preferred("a", effects, A)), "Two")
+        self.assertEqual(active_effect(A, effects, identity.preferred("a", effects, A)), "custom - Two")
         self.assertIsNone(identity.preferred("b", effects, A))
-        renamed = {"Renamed": effects["Two"], "One": effects["One"]}
+        renamed = {"Renamed": effects["custom - Two"], "One": effects["custom - One"]}
         self.assertEqual(active_effect(A, renamed, identity.preferred("a", renamed, A)), "Renamed")
-        self.assertIsNone(identity.preferred("a", {"One": effects["One"]}, A))
+        self.assertIsNone(identity.preferred("a", {"One": effects["custom - One"]}, A))
 
     def test_cloud_pending_and_external_change(self):
         identity = SceneIdentity()
@@ -84,3 +84,27 @@ class SceneEffectTests(unittest.TestCase):
         identity.observe("a", dev)
         dev.dps["25"] = A
         self.assertIsNone(identity.preferred("a", effects, A))
+
+
+    def test_legacy_and_bilingual_command_aliases(self):
+        storage = Storage([entry("user:1", "Own", A)], [entry("tuya:1", "Read", B)])
+        aliases = scene_effect_aliases(storage, "a", ["scene"])
+        for name in ("Own", "custom - Own", "Eigene - Own"):
+            self.assertEqual(aliases[name].id, "user:1")
+        for name in ("Read", "Tuya - Read"):
+            self.assertEqual(aliases[name].id, "tuya:1")
+        self.assertEqual(list(scene_effects(storage, "a", ["scene"], language="de-DE")),
+                         ["Tuya - Read", "Eigene - Own"])
+
+    def test_legacy_name_cannot_be_shadowed(self):
+        storage = Storage([entry("user:1", "Tuya - Read", A)], [entry("tuya:1", "Read", B)])
+        aliases = scene_effect_aliases(storage, "a", [])
+        self.assertEqual(aliases["Tuya - Read"].id, "user:1")
+        names = scene_effects(storage, "a", [])
+        self.assertNotIn("Tuya - Read", names)
+        self.assertEqual({p.id for p in names.values()}, {"user:1", "tuya:1"})
+        self.assertEqual(len(names), 2)
+
+    def test_same_header_different_payload_not_matched(self):
+        storage = Storage([entry("user:1", "Own", A)])
+        self.assertEqual(active_effect(B, scene_effects(storage, "a", [])), "scene")
