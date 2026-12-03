@@ -94,3 +94,7 @@ Tracked content is reproducible for a defined commit; byte-identical ZIP generat
 Keep changes focused, add regression tests, preserve integration domain, entity identities and data unless an explicit migration is approved. Never commit account credentials, device IDs, local keys, tokens, private logs, raw APKs or HA storage. Redact examples. Preserve existing license notices and document provenance of new dependencies or data.
 
 Review CI logs and candidate integrity, then perform relevant real-device tests. Automated tests and static storage checks do not replace practical HA installation, migration, backup and rollback acceptance. See [installation](installation.md), [compatibility](compatibility.md), [changelog](../CHANGELOG.md) and [roadmap](../ROADMAP.md). Regenerate final candidates after approved version and documentation changes. Publication requires explicit approval; backend first, then companion frontend.
+
+### HA 2026.12 compatibility lane
+
+Separate workflow `.github/workflows/ha-2026-12.yml` uses Python 3.14.2, HA 2026.12.0 and pytest-homeassistant 2026.12.0, with test-only import adaptation and isolated config-flow entry setup in the disposable checkout. Network guards remain active. Reference and minimum lanes remain unchanged. See [upgrade acceptance](e2c8e-ha-upgrade.md).
