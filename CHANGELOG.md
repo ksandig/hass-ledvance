@@ -2,7 +2,7 @@
 
 ## 0.5.0 — Unreleased
 
-Planned release; not published. The development manifest still reports 0.4.2 until the separately approved version update.
+Planned release; not published. The development manifest reports 0.5.0; this is a candidate version, not a published release.
 
 ### Added
 
