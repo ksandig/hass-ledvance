@@ -1,6 +1,6 @@
 # Compatibility
 
-This document describes the planned 0.5.0 backend, currently unreleased on the development branch. Published older versions may differ.
+This document describes the 0.5.0 backend, currently unreleased on the development branch. Published older versions may differ.
 
 | Component | Evidence |
 | --- | --- |
