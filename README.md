@@ -65,7 +65,7 @@ Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github
 
 The bundled OEM catalog is separate from cached Tuya presets. OEM templates are immutable; copy them to user scenes to edit. User scenes are shared per configuration entry. Saving does not activate a scene. Tuya catalog refresh is available in Hybrid or Cloud-only mode.
 
-See [scene engine, permissions and actions](docs/scene-engine.md) and the companion [screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/images/README.md). The gallery illustrates the tested card; all eight original assets are present and match the recorded Git blob IDs.
+See [scene engine, permissions and actions](docs/scene-engine.md) and the companion [screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/af5775ae1b6257bd9561e82d6bc048c392a1298b/docs/images/README.md). The gallery illustrates the tested card; all eight original assets are present and match the recorded Git blob IDs.
 
 ## Limitations and support
 
