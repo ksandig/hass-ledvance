@@ -1,0 +1,65 @@
+# Installation, updates and recovery
+
+This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The practical upgrade, migration and rollback checks are pending E2c.8e.
+
+## Before you start
+
+- Check [compatibility](compatibility.md): HA 2025.8.0 or later for 0.5.0, compatible device, LEDVANCE account and internet for initial setup. For LAN control, the HA host must reach the device.
+- Make a Home Assistant backup before installing, updating or migrating. Include configuration, custom components and dashboard/storage data. Keep a recoverable copy outside the HA host and retain its recovery credentials securely. Verify that the backup is complete and accessible.
+- Record HA version, installed integration version/source, operating mode, entity IDs, device/area assignments, existing scene names and relevant automations. Keep a copy of the previous integration directory or exact published release. Do not publish these records if they contain private data.
+- The paths below assume /config is your HA configuration directory; adapt for other installations.
+
+## New installation through HACS (published releases)
+
+1. Open HACS → menu → Custom repositories. Add https://github.com/ksandig/hass-ledvance as Integration.
+2. Select HASS Ledvance and download the desired published compatible version. Restart HA.
+3. Go to Settings → Devices & services → Add integration → Ledvance / Tuya. Enter your LEDVANCE account email, password and region.
+4. Confirm devices and entity states. Hybrid is the default. Test a known safe light command and confirm the physical response before enabling automations.
+5. Configure the operating mode according to [configuration](configuration.md). Initialize the cache before selecting LAN-only.
+
+Install the [companion card](https://github.com/ksandig/lovelace-ledvance-lights) separately if desired; the integration does not require it.
+
+## Manual installation / candidate test
+
+Obtain the selected release source or a project-approved backend-release-candidate artifact from its GitHub Actions run. A candidate is not a HACS release. In the outer artifact, source-revision.txt identifies the source commit and SHA256SUMS covers hass-ledvance-install.zip. Verify the expected commit and checksum (for example, run sha256sum -c SHA256SUMS in the extracted artifact directory on a trusted Linux machine). A checksum confirms integrity against the expected value, not trust in an unknown publisher.
+
+Extract the inner ZIP to a staging directory. Its custom_components/hass_ledvance directory must contain manifest.json, Python modules, translations, services, LICENSE and catalogs/ledvance_oem.json. For a published source archive, use the same component directory from the selected tag. Do not copy the repository root or the outer artifact into custom_components.
+
+Stop HA Core using the supported controls for your installation before replacing component files. Keep the previous directory outside custom_components. Copy the complete new directory to /config/custom_components/hass_ledvance; avoid mixing old and new files or nesting an extra custom_components directory. Start HA. Use the same setup and verification steps as above for a new installation. Do not delete existing config entries during a candidate update.
+
+## Regular update
+
+1. Read the target changelog and check the HA minimum version. Back up and record the baseline described above.
+2. For a HACS-managed installation, select the published update in HACS, download and restart HA. For a manual installation, use the stopped-Core directory replacement procedure.
+3. Verify that the existing config entry, devices, entity IDs, areas, automations, mode, user scenes and cached Tuya catalog are still present. Verify ordinary control and a known scene. Reload the frontend if dialog labels are stale.
+4. If using the companion card, update the backend first and check card compatibility before updating the card. Do not delete the entry to resolve a failed update.
+
+## Migration from the original buggedcom repository
+
+Both integrations use domain hass_ledvance. They cannot coexist as two independent installations in the same HA instance. Migration changes the code source, not the account or config entry. The shared domain alone does not guarantee compatibility with every upstream release.
+
+Back up first. Record the upstream version and all baseline data. For HACS-managed installations, inspect how your installed HACS version allows changing the repository source without removing the HA config entry. If removal of the HACS download is required, remove only the downloaded code/repository registration, not the integration entry in Settings → Devices & services. Do not restart between removing old code and installing the replacement. If the UI cannot clearly distinguish these operations, stop and use a controlled manual replacement or test on a restored backup first. Do not maintain two HACS repositories managing the same folder.
+
+Install the target compatible version, restart, and check the existing account entry and entity identities. If setup fails or identities change unexpectedly, roll back rather than recreating the entry. This repository-switch procedure is prepared, not yet practically verified for every HACS version or upstream release.
+
+## Persistent data
+
+| Location under /config | Purpose |
+| --- | --- |
+| custom_components/hass_ledvance/ | Replaceable integration code and bundled OEM catalog |
+| .storage/hass_ledvance.<entry_id>.devices | Cached device metadata, including sensitive local connection data |
+| .storage/hass_ledvance.<entry_id>.scenes | User scenes and cached per-device Tuya catalogs |
+| .storage/core.config_entries | HA-managed configuration entries, including sensitive account data |
+| HA entity/device registries and dashboard configuration | Entity IDs, assignments and card configuration |
+
+Do not edit or delete .storage files to troubleshoot. Use HA backups and supported UI operations. Storage keys and schema versions are unchanged compared with 0.4.2; this is static evidence, not a guarantee of migration success. OEM templates are loaded from code separately from stored user scenes.
+
+## Rollback
+
+Stop using affected automations if necessary. Restore the previous compatible published version via HACS if available, or stop Core and replace the component directory with the saved exact version. Restart and verify. If configuration, registries or scene data changed incompatibly, restore the pre-update HA backup using HA's supported restore procedure rather than selectively overwriting live .storage files. A backup restore can revert other changes made since the backup; plan downtime accordingly. Restore the matching frontend resource if required. Verify the baseline again before enabling automations.
+
+## Uninstall
+
+Back up first and decide whether you intend temporary removal or permanent deletion. Remove dependent card instances or automations only if no longer needed. For permanent removal, remove the integration entry in Settings → Devices & services, then remove the HACS download/repository as appropriate, or stop Core and remove the component directory for a manual installation. Restart and verify the integration is gone. Removing an entry may remove entities and associations; retained storage is not a supported reinstall strategy. Do not promise that deleting code erases all account or scene data. For complete data cleanup, use supported HA procedures and review any remaining storage with Core stopped, keeping a backup. Never delete unrelated HA storage. Removing only the frontend card does not uninstall this integration.
+
+See [troubleshooting](troubleshooting.md).
