@@ -1,6 +1,6 @@
 # Installation, updates and recovery
 
-This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation and managed download remain unverified.
+This guide targets version 0.5.0; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation and managed download remain unverified.
 
 ## Before you start
 
