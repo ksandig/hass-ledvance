@@ -15,7 +15,7 @@ class SceneEffect:
     payload: str
 
 
-def scene_effects(storage, device_id: str, reserved: list[str]) -> dict[str, SceneEffect]:
+def scene_effects(storage, device_id: str, reserved: list[str], builtins=()) -> dict[str, SceneEffect]:
     """Build deterministic names, retaining legacy effect names."""
     if storage is None:
         return {}
@@ -36,6 +36,13 @@ def scene_effects(storage, device_id: str, reserved: list[str]) -> dict[str, Sce
                 name += "_"
         used.add(name)
         result[name] = p
+    # Preserve the complete legacy mapping before adding OEM names.
+    for p in builtins:
+        name = f"LEDVANCE {p.name} [{p.id}]"
+        while name in used:
+            name += "_"
+        used.add(name)
+        result[name] = SceneEffect(p.id, p.name, p.payload)
     return result
 
 

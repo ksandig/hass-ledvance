@@ -24,3 +24,5 @@
 - Coordinate catalog API and compatibility with lovelace-ledvance-lights after E2c.6d editor consolidation; separate approval for implementation and release.
 
 - B01 accepted; normalized 145-entry DE/EN catalog approved for repository inclusion by the project lead on 2026-12-03. B02 data resource and production-codec regression tests added; runtime integration and confirmed product profile remain pending. See the research handoff for provenance and evidence limits. No merge or release authorized.
+
+- B02: bundled immutable catalog loader, explicit product-ID allowlist plus DP mapping, native effects preserving existing names, shared service resolver and opt-in API-v1 list implemented. Allowlist intentionally empty pending verified product ID. CI and HA acceptance pending.

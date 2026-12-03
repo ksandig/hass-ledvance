@@ -42,6 +42,7 @@ from .coordinator import (
 )
 from .schema_parser import get_enum_range, get_integer_range
 from .scene_effects import scene_effects, active_effect
+from .scene_catalog import builtins_for
 from .scene_commands import build_scene_command, supports_scene
 
 _COLOUR_WORK_MODES = {"white", "colour"}
@@ -289,7 +290,8 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         if not supports_scene(device):
             return {}
         return scene_effects(getattr(self.coordinator, "scene_storage", None),
-                             self._device_id, self._effect_modes)
+                             self._device_id, self._effect_modes,
+                             builtins_for(self.coordinator, device))
 
     @property
     def effect_list(self) -> list[str] | None:

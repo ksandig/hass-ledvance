@@ -1,0 +1,71 @@
+"""Standalone catalog and effect integration regression tests."""
+from pathlib import Path
+import sys
+import types
+import unittest
+from unittest.mock import patch
+
+root = Path(__file__).resolve().parents[1] / "custom_components/hass_ledvance"
+package = types.ModuleType("_catalog_test")
+package.__path__ = [str(root)]
+sys.modules[package.__name__] = package
+from _catalog_test.scene_catalog import (
+    PROFILE, load_catalog, device_profile, builtins_for, resolve_scene, parse_catalog,
+)
+from _catalog_test.scene_effects import scene_effects, active_effect
+import json
+
+
+class CatalogTests(unittest.TestCase):
+    def setUp(self):
+        self.catalog = load_catalog()
+        self.assertEqual(len(self.catalog), 145)
+        mapping = {"switch_led": "20", "work_mode": "21", "bright_value": "22",
+                   "temp_value": "23", "colour_data": "24", "scene_data": "25"}
+        self.device = types.SimpleNamespace(device_type="light", product_id="test-product",
+            dps_map=mapping, schema=[{"code": code, "mode": "rw",
+                "property": {"range": ["white", "colour", "scene"]}} for code in mapping])
+        self.entry = types.SimpleNamespace(id="tuya:1", name=self.catalog[0].name,
+                                           payload=self.catalog[0].payload)
+        self.storage = types.SimpleNamespace(users=lambda: (), catalog=lambda _: (self.entry,))
+        self.coordinator = types.SimpleNamespace(data={"dev": self.device}, scene_storage=self.storage,
+                                                 oem_catalog=self.catalog)
+
+    def test_unknown_profile(self):
+        self.assertIsNone(device_profile(self.device))
+        self.assertEqual(builtins_for(self.coordinator, self.device), ())
+
+    def test_known_profile_and_schema(self):
+        with patch.dict("_catalog_test.scene_catalog.PRODUCT_PROFILES", {"test-product": PROFILE}):
+            self.assertEqual(device_profile(self.device), PROFILE)
+            self.assertEqual(builtins_for(self.coordinator, self.device), self.catalog)
+            self.device.dps_map["scene_data"] = "51"
+            self.assertIsNone(device_profile(self.device))
+
+    def test_resolver_device_gate(self):
+        sid = self.catalog[0].id
+        self.assertIsNone(resolve_scene(self.coordinator, "dev", sid))
+        with patch.dict("_catalog_test.scene_catalog.PRODUCT_PROFILES", {"test-product": PROFILE}):
+            self.assertEqual(resolve_scene(self.coordinator, "dev", sid), self.catalog[0])
+            self.assertIsNone(resolve_scene(self.coordinator, "missing", sid))
+        self.assertEqual(resolve_scene(self.coordinator, "dev", "tuya:1"), self.entry)
+
+    def test_legacy_names_and_collision(self):
+        old = scene_effects(self.storage, "dev", ["scene"])
+        new = scene_effects(self.storage, "dev", ["scene"], self.catalog)
+        self.assertEqual(len(new), 146)
+        for name, effect in old.items():
+            self.assertEqual(new[name], effect)
+        self.assertEqual(active_effect(self.entry.payload, new), "scene")
+        self.assertEqual(active_effect(self.entry.payload, new, "tuya:1"), self.entry.name)
+
+    def test_language(self):
+        p = next(p for p in self.catalog if p.id == "ledvance:mood:07")
+        self.assertEqual(p.name_for("de-DE"), p.de)
+        self.assertEqual(p.name_for("fr"), p.en)
+
+    def test_invalid_catalog_fails_closed(self):
+        raw = json.loads((root / "catalogs/ledvance_oem.json").read_text())
+        raw["entries"][0]["payload"] = "bad"
+        with self.assertRaises(ValueError):
+            parse_catalog(raw)

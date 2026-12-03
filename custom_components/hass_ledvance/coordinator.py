@@ -212,11 +212,15 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self._saved_devices: DevicesData = {}
         self._saved_payload: dict | None = None
         self.scene_storage = None
+        self.oem_catalog = ()
         self.scene_identity = SceneIdentity()
 
     async def async_load_scene_storage(self, entry_id: str) -> None:
         """Load scenes independently of device availability or cloud access."""
         from .scene_storage_ha import create_scene_storage
+        from .scene_catalog import load_catalog
+
+        self.oem_catalog = await self.hass.async_add_executor_job(load_catalog)
 
         storage = create_scene_storage(self.hass, entry_id)
         try:
@@ -240,7 +244,12 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
 
         def command():
             try:
-                return build_scene_command(self._scene_device(device_id), payload)
+                device = self._scene_device(device_id)
+                if scene_id and scene_id.startswith("ledvance:"):
+                    from .scene_catalog import builtins_for
+                    if not any(s.id == scene_id and s.payload == payload for s in builtins_for(self, device)):
+                        raise ValueError("OEM scene unavailable for device")
+                return build_scene_command(device, payload)
             except ValueError as exc:
                 raise HomeAssistantError(str(exc)) from exc
 
