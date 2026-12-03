@@ -37,7 +37,7 @@ For published releases:
 
 For manual installation, copy the selected release's `custom_components/hass_ledvance` directory into the HA configuration directory's `custom_components` folder, then restart.
 
-Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. Upstream repository migration, clean installation, full backup restore and managed download remain separate checks.
+Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. The historical upstream-to-fork 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, clean installation, full backup restore and managed download remain separate checks.
 
 ## Operating modes
 
