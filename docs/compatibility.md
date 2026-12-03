@@ -27,4 +27,4 @@ The integration uses an unofficial mobile HTTPS API. Provider changes can affect
 
 ## Versioned candidate acceptance
 
-The 0.5.0 candidate passed manual update, persistence, three-mode regression (including LAN-only offline restart) and code rollback/reinstallation on the reference device, as reported by the project lead. See [E2c.8e practical acceptance](e2c8e-practical-acceptance.md). The read-only live check remains deferred; full backup restore and clean install are unverified. HA Core 2026.12.0 compatibility is [being prepared](e2c8e-ha-upgrade.md), not yet established.
+The 0.5.0 candidate passed manual update, persistence, three-mode regression (including LAN-only offline restart) and code rollback/reinstallation on the reference device, as reported by the project lead. See [E2c.8e practical acceptance](e2c8e-practical-acceptance.md). The read-only live check remains deferred; full backup restore and clean install are unverified. HA 2026.12.0 automated backend compatibility and practical upgrade acceptance passed; see [upgrade report](e2c8e-ha-upgrade.md).
