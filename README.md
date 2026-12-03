@@ -37,7 +37,7 @@ For published releases:
 
 For manual installation, copy the selected release's `custom_components/hass_ledvance` directory into the HA configuration directory's `custom_components` folder, then restart.
 
-Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. The full installation and rollback guide is being prepared; practical migration validation remains pending.
+Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); practical migration validation remains pending.
 
 ## Operating modes
 
@@ -71,6 +71,8 @@ Report issues with the integration version, HA version, operating mode, device m
 
 ## Documentation and development
 
+- [Installation, updates, migration and recovery](docs/installation.md)
+- [Troubleshooting](docs/troubleshooting.md)
 - [Configuration](docs/configuration.md)
 - [Scene engine](docs/scene-engine.md)
 - [Compatibility](docs/compatibility.md)
