@@ -1,6 +1,6 @@
 # Configuration and operating modes
 
-After installation and restart, add **Ledvance / Tuya** in Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region (EU, US or China). Initial authentication and device metadata retrieval require internet access. No separate Tuya developer account is required.
+After installation and restart, add **Ledvance / Tuya** in Settings → Devices & services → Add integration. Enter your LEDVANCE account email, password and region (EU, US, China or India). Initial authentication and device metadata retrieval require internet access. No separate Tuya developer account is required.
 
 Open the integration's **Configure** menu to select **Operating mode** or **Synchronize devices**.
 
