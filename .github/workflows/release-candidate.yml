@@ -1,0 +1,67 @@
+name: Backend release candidate
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  candidate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.18'
+      - name: Validate source and integration package
+        run: |
+          python -m pip install -r requirements_test.txt -c constraints_test.txt
+          python -m pip check
+          python -m pytest tests/ -v
+      - name: Create candidate from tracked files
+        run: |
+          mkdir candidate
+          git rev-parse HEAD > candidate/source-revision.txt
+          git archive --format=zip -o candidate/hass-ledvance-install.zip HEAD custom_components/hass_ledvance
+          python - <<'PY'
+          import hashlib
+          import json
+          from pathlib import Path
+          import subprocess
+          import tempfile
+          import zipfile
+          root = Path.cwd()
+          prefix = "custom_components/hass_ledvance/"
+          archive = root / "candidate/hass-ledvance-install.zip"
+          expected = set(subprocess.check_output(["git", "ls-tree", "-r", "--name-only", "HEAD", prefix], text=True).splitlines())
+          assert expected
+          with zipfile.ZipFile(archive) as z:
+              files = {i.filename for i in z.infolist() if not i.is_dir()}
+              assert files == expected
+              assert not any("__pycache__" in p or p.endswith(".pyc") for p in files)
+              for path in sorted(files):
+                  assert z.read(path) == subprocess.check_output(["git", "show", "HEAD:" + path]), path
+              assert z.read(prefix + "LICENSE") == (root / "LICENSE").read_bytes()
+              manifest = json.loads(z.read(prefix + "manifest.json"))
+              assert manifest["domain"] == "hass_ledvance"
+              print("Package version:", manifest["version"])
+              with tempfile.TemporaryDirectory() as tmp:
+                  z.extractall(tmp)
+                  # Reuse the production catalog checks from the isolated package test.
+                  import runpy
+                  check = runpy.run_path(str(root / "tests/test_install_package.py"))["CHECK"]
+                  import sys
+                  subprocess.run([sys.executable, "-I", "-B", "-c", check], cwd=tmp, check=True, timeout=60)
+          print("Tracked installation files verified:", len(files))
+          PY
+          (cd candidate && sha256sum hass-ledvance-install.zip > SHA256SUMS && sha256sum -c SHA256SUMS)
+          cat candidate/source-revision.txt candidate/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: backend-release-candidate
+          path: candidate/
+          if-no-files-found: error
