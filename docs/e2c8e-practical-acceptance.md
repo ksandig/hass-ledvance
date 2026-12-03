@@ -17,7 +17,7 @@ Date: 2026-12-03. Project lead performed the practical checks on the existing HA
 | T09 UI screenshots | 6 | 6 | Eight original PNG captures inspected: six planned views (two parts for Advanced) plus dark-theme bonus; all eight repository assets uploaded and Git blob IDs verified |
 | Total | 90 | 91 | 0 reported failures; 1 deferred; includes collective T01 confirmation |
 
-Screenshot evidence shows 203 available scenes in LAN-only mode: 42 Tuya, 42 OEM moods, 103 flags and 16 user scenes. This is the reference device's actual library, not a universal count. White and colour modes, Basic editor, Advanced editor/DP25, scene list, flags and dark theme are visible. See the [frontend screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/images/README.md); all eight original assets are present and match the recorded Git blob IDs.
+Screenshot evidence shows 203 available scenes in LAN-only mode: 42 Tuya, 42 OEM moods, 103 flags and 16 user scenes. This is the reference device's actual library, not a universal count. White and colour modes, Basic editor, Advanced editor/DP25, scene list, flags and dark theme are visible. See the [frontend screenshot gallery](https://github.com/ksandig/lovelace-ledvance-lights/blob/af5775ae1b6257bd9561e82d6bc048c392a1298b/docs/images/README.md); all eight original assets are present and match the recorded Git blob IDs.
 
 ## Scope of rollback and remaining checks
 
