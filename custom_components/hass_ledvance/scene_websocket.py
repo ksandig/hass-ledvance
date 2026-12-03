@@ -88,7 +88,8 @@ def ws_list(hass: HomeAssistant, connection, msg: dict) -> None:
         connection.send_error(msg["id"], "storage_unavailable", "Scene storage unavailable")
         return
     builtins = builtins_for(coordinator, device)
-    effects = scene_effects(storage, device.device_id, [m for m in get_enum_range(device.schema, "work_mode") if m not in ("white", "colour")], builtins)
+    effects = scene_effects(storage, device.device_id, [m for m in get_enum_range(device.schema, "work_mode") if m not in ("white", "colour")], builtins,
+                            language=getattr(hass.config, "language", "en"))
     effect_names = {effect.id: name for name, effect in effects.items()}
     scenes = [
         {"id": p.id, "name": p.name, "source": "tuya", "category": p.category,

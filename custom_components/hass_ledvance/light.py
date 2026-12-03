@@ -41,7 +41,7 @@ from .coordinator import (
     build_device_info,
 )
 from .schema_parser import get_enum_range, get_integer_range
-from .scene_effects import scene_effects, active_effect
+from .scene_effects import scene_effects, scene_effect_aliases, active_effect
 from .scene_catalog import builtins_for
 from .scene_commands import build_scene_command, supports_scene
 
@@ -283,15 +283,18 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
             attributes["work_mode"] = mode
         return attributes
 
-    def _stored_effects(self):
+    def _stored_effects(self, *, aliases=False):
         if getattr(self.coordinator, "_stopping", False) or "scene" not in self._effect_modes or self._device_id not in self.coordinator.data:
             return {}
         device = self._device_data
         if not supports_scene(device):
             return {}
-        return scene_effects(getattr(self.coordinator, "scene_storage", None),
-                             self._device_id, self._effect_modes,
-                             builtins_for(self.coordinator, device))
+        storage = getattr(self.coordinator, "scene_storage", None)
+        builtins = builtins_for(self.coordinator, device)
+        if aliases:
+            return scene_effect_aliases(storage, self._device_id, self._effect_modes, builtins)
+        return scene_effects(storage, self._device_id, self._effect_modes, builtins,
+                             language=getattr(self.coordinator.hass.config, "language", "en"))
 
     @property
     def effect_list(self) -> list[str] | None:
@@ -347,7 +350,7 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         selected = None
         def command():
             nonlocal selected
-            effect = self._stored_effects().get(kwargs.get(ATTR_EFFECT))
+            effect = self._stored_effects(aliases=True).get(kwargs.get(ATTR_EFFECT))
             selected = effect.id if effect else None
             return self._build_turn_on_dps(**kwargs)
         await self.coordinator.async_execute_command(self._device_id, command, scene_id=lambda: selected)
@@ -373,7 +376,7 @@ class LedvanceTuyaLight(CoordinatorEntity[LedvanceTuyaCoordinator], LightEntity)
         # Explicit effect selection
         # --------------------------------------------------------------
 
-        stored = self._stored_effects()
+        stored = self._stored_effects(aliases=True)
         if effect in stored:
             try:
                 return build_scene_command(self._device_data, stored[effect].payload)
