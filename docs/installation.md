@@ -1,6 +1,6 @@
 # Installation, updates and recovery
 
-This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Full backup restore, clean installation, upstream repository migration and managed download remain unverified.
+This guide targets the planned 0.5.0 release. It is not yet published. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-fork 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation and managed download remain unverified.
 
 ## Before you start
 
@@ -40,7 +40,7 @@ Both integrations use domain hass_ledvance. They cannot coexist as two independe
 
 Back up first. Record the upstream version and all baseline data. For HACS-managed installations, inspect how your installed HACS version allows changing the repository source without removing the HA config entry. If removal of the HACS download is required, remove only the downloaded code/repository registration, not the integration entry in Settings → Devices & services. Do not restart between removing old code and installing the replacement. If the UI cannot clearly distinguish these operations, stop and use a controlled manual replacement or test on a restored backup first. Do not maintain two HACS repositories managing the same folder.
 
-Install the target compatible version, restart, and check the existing account entry and entity identities. If setup fails or identities change unexpectedly, roll back rather than recreating the entry. This repository-switch procedure is prepared, not yet practically verified for every HACS version or upstream release.
+Install the target compatible version, restart, and check the existing account entry and entity identities. If setup fails or identities change unexpectedly, roll back rather than recreating the entry. The project lead confirmed a practical migration from the original repository to our fork 0.1.0. Direct migration to 0.5.0 has not been separately tested; this does not certify every upstream release or HACS version.
 
 ## Persistent data
 
