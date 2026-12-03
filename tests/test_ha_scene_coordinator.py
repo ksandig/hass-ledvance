@@ -102,7 +102,7 @@ async def test_duplicate_scene_selection_and_failed_command(hass):
     with patch("custom_components.hass_ledvance.local_control.async_send_command", AsyncMock(return_value="lan")):
         for scene in (first, second):
             await coordinator.async_apply_scene("dev", PAYLOAD, scene_id=scene.id)
-            assert active_effect(PAYLOAD, effects, coordinator.scene_identity.preferred("dev", effects, PAYLOAD)) == scene.name
+            assert active_effect(PAYLOAD, effects, coordinator.scene_identity.preferred("dev", effects, PAYLOAD)) == f"custom - {scene.name}"
     with patch("custom_components.hass_ledvance.local_control.async_send_command", AsyncMock(return_value=False)):
         with pytest.raises(HomeAssistantError):
             await coordinator.async_apply_scene("dev", PAYLOAD, scene_id=first.id)
