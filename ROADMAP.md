@@ -37,3 +37,7 @@
 ## E2c.8b build and test environment
 
 - E2c.8b: completed and technically validated 2026-12-03. Reproducible frontend JS (two independent runners, identical SHA-256 and bytewise comparison), fixed Node/npm and lockfile, deterministic build identity, fixed backend Python test constraints; all validation workflows passed. See [E2c.8b report](docs/e2c8b-reproducible-build.md). Next: E2c.8c HACS packaging, subject to project lead direction. No merge or release.
+
+## E2c.8c packaging
+
+- E2c.8c.4 completed: isolated installed package validated, HA minimum 2025.8.0 confirmed by all 219 tests; modern CI 219 tests + 173 subtests, 66 standalone tests, all five workflows passed. See [backend package report](docs/e2c8c-backend-package.md). Next E2c.8c.5 candidate artifacts only. No merge or release.
