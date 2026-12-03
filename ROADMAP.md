@@ -47,3 +47,7 @@
 ## E2c.8d documentation
 
 - E2c.8d.1–7 implemented and statically reviewed on both feature branches, 2026-12-03. See [documentation acceptance](docs/e2c8d-documentation-acceptance.md). Four review findings corrected; 96 current document file links checked, no missing targets. Final correction/documentation CI pending verification. Practical installation/migration/rollback, screenshots and stable public links remain release-preparation gates. Next E2c.8e, subject to project lead approval. No merge, tag, release or version bump.
+
+## E2c.8e practical acceptance
+
+- E2c.8d final CI verified (backend 6/6, frontend 3/4 with known HACS publication caveat). Closed. E2c.8e approved, including backend version 0.5.0 and additional HA Core 2026.12.0 upgrade test. See [acceptance plan](docs/e2c8e-acceptance-plan.md). Candidate preparation started; no practical tests yet. No merge, tag or release authorized.
