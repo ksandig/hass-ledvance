@@ -1,8 +1,8 @@
 # Changelog
 
-## 0.5.0 — Unreleased
+## 0.5.0
 
-Planned release; not published. The development manifest reports 0.5.0; this is a candidate version, not a published release.
+See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for publication status and availability.
 
 ### Added
 
@@ -23,9 +23,9 @@ Planned release; not published. The development manifest reports 0.5.0; this is 
 
 ### Compatibility
 
-- Minimum Home Assistant version is now 2025.8.0 (OptionsFlowWithReload required). Full automated suites passed on HA 2025.8.0 and 2026.2.3.
-- Integration domain, scene API version 1, config entry version and device/scene storage keys and schemas remain unchanged. Actual upgrade and rollback acceptance remains pending.
-- Companion Lovelace LEDVANCE Lights 0.1.0 is planned separately; the backend remains usable without the card.
+- Minimum Home Assistant version is now 2025.8.0 (OptionsFlowWithReload required). Full automated suites passed on HA 2025.8.0, 2026.2.3 and 2026.12.0.
+- Integration domain, scene API version 1, config entry version and device/scene storage keys and schemas remain unchanged. Manual candidate upgrade and code rollback/reinstallation passed; HA Core upgrade 2026.11.3 to 2026.12.0 passed 16/16 checks.
+- Companion Lovelace LEDVANCE Lights 0.1.0 is released separately; the backend remains usable without the card.
 
 ### Packaging and documentation
 
@@ -40,7 +40,7 @@ Planned release; not published. The development manifest reports 0.5.0; this is 
 - E2c.8c: 219 tests plus 173 subtests in reference CI; 219 tests on minimum HA; 66 standalone scene tests; six backend workflows passed at the validated candidate commit. See [packaging acceptance](docs/e2c8c-packaging-acceptance.md).
 - Eight colour blocks were verified on the reference device in LAN-only mode during companion-card acceptance, not established as a universal hardware limit.
 - OEM data fidelity is verified; some individual scenes lack physical readback, and device-dependent transition rendering remains a limitation. Alternate scene formats and broader device compatibility are not certified.
-- Release installation/migration and rollback acceptance are pending; no release date assigned.
+- Practical candidate acceptance: 106/107, one deferred restricted-user live check, no reported failures. Full HA backup restoration, clean installation, uninstall, direct upstream-to-0.5.0 migration and managed HACS installation remain separate unverified checks. See [final candidate acceptance](docs/e2c8e-final-candidate-acceptance.md).
 
 ## 0.4.2 — 2026-12-02
 
