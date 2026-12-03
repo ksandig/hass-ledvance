@@ -32,7 +32,7 @@
 ## F13 scene block count
 
 - Removed the advisory block-count issue from default scene validation. The explicit device-specific `max_blocks` option still enforces a supplied limit.
-- Scene decode, encode and storage retain all DP25 blocks. The card warns only on DP25 import above eight blocks. See the [F13 report](https://github.com/ksandig/lovelace-ledvance-lights/blob/feature/e2c-card-foundation/docs/f13-colour-block-warning.md).
+- Scene decode, encode and storage retain all DP25 blocks. The card warns only on DP25 import above eight blocks. See the [F13 report](https://github.com/ksandig/lovelace-ledvance-lights/blob/af5775ae1b6257bd9561e82d6bc048c392a1298b/docs/f13-colour-block-warning.md).
 
 ## E2c.8b build and test environment
 
