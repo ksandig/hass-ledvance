@@ -25,4 +25,4 @@
 
 - B01 accepted; normalized 145-entry DE/EN catalog approved for repository inclusion by the project lead on 2026-12-03. B02 data resource and production-codec regression tests added; runtime integration and confirmed product profile remain pending. See the research handoff for provenance and evidence limits. No merge or release authorized.
 
-- B02: bundled immutable catalog loader, explicit product-ID allowlist plus DP mapping, native effects preserving existing names, shared service resolver and opt-in API-v1 list implemented. Allowlist intentionally empty pending verified product ID. CI and HA acceptance pending.
+- B02: bundled immutable catalog loader, explicit product-ID allowlist plus DP mapping, native effects preserving existing names, shared service resolver and opt-in API-v1 list implemented. Initial B02 implementation CI passed all four workflows. Neonflex 3 m product ID 3auxeyb8jspjtof8 confirmed by project lead from HA device cache; device type and OEM profile mappings centralized in const.py. Product ID alone does not bypass schema and DP checks. Updated CI and practical HA acceptance pending.

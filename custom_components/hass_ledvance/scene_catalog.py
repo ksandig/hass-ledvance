@@ -6,14 +6,13 @@ import json
 from pathlib import Path
 import logging
 
+from .const import KNOWN_PRODUCT_SCENE_PROFILES, OEM_STANDARD_DP25_PROFILE
 from .scene_codec import decode_scene, encode_scene
 from .scene_validator import validate_scene
 from .scene_commands import supports_scene
 
 _LOGGER = logging.getLogger(__name__)
-PROFILE = "ledvance-standard-dp25-rgbw-v1"
-# Only add product IDs after confirming the product and scene format.
-PRODUCT_PROFILES: dict[str, str] = {}
+PROFILE = OEM_STANDARD_DP25_PROFILE
 _MAPPING = {"switch_led": "20", "work_mode": "21", "bright_value": "22",
             "temp_value": "23", "colour_data": "24", "scene_data": "25"}
 
@@ -78,7 +77,7 @@ def load_catalog() -> tuple[BuiltinScene, ...]:
 def device_profile(device) -> str | None:
     if device is None or getattr(device, "device_type", None) != "light":
         return None
-    if PRODUCT_PROFILES.get(getattr(device, "product_id", None)) != PROFILE:
+    if KNOWN_PRODUCT_SCENE_PROFILES.get(getattr(device, "product_id", None)) != PROFILE:
         return None
     if not supports_scene(device):
         return None

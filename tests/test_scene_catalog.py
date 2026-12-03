@@ -12,6 +12,8 @@ sys.modules[package.__name__] = package
 from _catalog_test.scene_catalog import (
     PROFILE, load_catalog, device_profile, builtins_for, resolve_scene, parse_catalog,
 )
+from _catalog_test.const import KNOWN_PRODUCT_TYPES, KNOWN_PRODUCT_SCENE_PROFILES
+from _catalog_test.schema_parser import detect_device_type
 from _catalog_test.scene_effects import scene_effects, active_effect
 import json
 
@@ -31,12 +33,38 @@ class CatalogTests(unittest.TestCase):
         self.coordinator = types.SimpleNamespace(data={"dev": self.device}, scene_storage=self.storage,
                                                  oem_catalog=self.catalog)
 
+    def test_confirmed_neonflex_product(self):
+        self.device.product_id = "3auxeyb8jspjtof8"
+        self.assertEqual(KNOWN_PRODUCT_TYPES[self.device.product_id], "light")
+        self.assertEqual(detect_device_type([], self.device.product_id), "light")
+        self.assertEqual(KNOWN_PRODUCT_SCENE_PROFILES[self.device.product_id], PROFILE)
+        self.assertEqual(device_profile(self.device), PROFILE)
+        self.assertEqual(len(builtins_for(self.coordinator, self.device)), 145)
+        self.assertEqual(resolve_scene(self.coordinator, "dev", self.catalog[0].id), self.catalog[0])
+
+    def test_confirmed_product_still_requires_compatible_schema(self):
+        self.device.product_id = "3auxeyb8jspjtof8"
+        self.device.schema[1]["property"]["range"] = ["white", "colour"]
+        self.assertIsNone(device_profile(self.device))
+        self.assertEqual(builtins_for(self.coordinator, self.device), ())
+        self.device.schema[1]["property"]["range"].append("scene")
+        self.device.dps_map["scene_data"] = "51"
+        self.assertIsNone(device_profile(self.device))
+        self.device.dps_map["scene_data"] = "25"
+        self.device.device_type = "switch"
+        self.assertIsNone(device_profile(self.device))
+
+    def test_existing_switch_not_enabled(self):
+        self.device.product_id = "pq860vo9ib50jhud"
+        self.assertEqual(detect_device_type([], self.device.product_id), "switch")
+        self.assertIsNone(device_profile(self.device))
+
     def test_unknown_profile(self):
         self.assertIsNone(device_profile(self.device))
         self.assertEqual(builtins_for(self.coordinator, self.device), ())
 
     def test_known_profile_and_schema(self):
-        with patch.dict("_catalog_test.scene_catalog.PRODUCT_PROFILES", {"test-product": PROFILE}):
+        with patch.dict("_catalog_test.scene_catalog.KNOWN_PRODUCT_SCENE_PROFILES", {"test-product": PROFILE}):
             self.assertEqual(device_profile(self.device), PROFILE)
             self.assertEqual(builtins_for(self.coordinator, self.device), self.catalog)
             self.device.dps_map["scene_data"] = "51"
@@ -45,7 +73,7 @@ class CatalogTests(unittest.TestCase):
     def test_resolver_device_gate(self):
         sid = self.catalog[0].id
         self.assertIsNone(resolve_scene(self.coordinator, "dev", sid))
-        with patch.dict("_catalog_test.scene_catalog.PRODUCT_PROFILES", {"test-product": PROFILE}):
+        with patch.dict("_catalog_test.scene_catalog.KNOWN_PRODUCT_SCENE_PROFILES", {"test-product": PROFILE}):
             self.assertEqual(resolve_scene(self.coordinator, "dev", sid), self.catalog[0])
             self.assertIsNone(resolve_scene(self.coordinator, "missing", sid))
         self.assertEqual(resolve_scene(self.coordinator, "dev", "tuya:1"), self.entry)
