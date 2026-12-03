@@ -1,6 +1,6 @@
 # Backend development
 
-This guide describes the development branch for the planned 0.5.0 release. The integration manifest remains at 0.4.2 until an approved version update. Work in a feature branch; merging, tagging and publishing require separate approval.
+This guide describes the development branch for the planned 0.5.0 release. The integration manifest reports the approved candidate version 0.5.0; publication remains pending. Work in a feature branch; merging, tagging and publishing require separate approval.
 
 ## Architecture
 
