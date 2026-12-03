@@ -21,6 +21,6 @@ Screenshot evidence shows 203 available scenes in LAN-only mode: 42 Tuya, 42 OEM
 
 ## Scope of rollback and remaining checks
 
-Only code and dashboard resource rollback was performed on the existing installation. No full HA backup restore, clean HA installation, upstream repository switch, complete uninstall or real HACS frontend download was verified. Do not equate manual candidate migration with managed installation. Read-only live test remains deferred; automated permission checks do not replace it. User-reported results are not independently observed device measurements.
+Only code and dashboard resource rollback was performed on the existing installation. The project lead confirmed the historical practical migration from buggedcom/hass-ledvance to our fork 0.1.0. The direct upstream-to-0.5.0 path was not separately tested. No full HA backup restore, clean HA installation, complete uninstall or real HACS frontend download was verified in this phase. Do not equate manual candidate migration with managed installation. Read-only live test remains deferred; automated permission checks do not replace it. User-reported results are not independently observed device measurements.
 
 Candidates remain installed. Preserve exact revisions for E2c.8e.9; subsequent documentation commits do not change the tested source package. Fresh candidates and stable public links will be needed before release. HA Core upgrade, final CI and explicit project lead release approval remain open. No merge, tag, release or runtime change authorized in this documentation step.
