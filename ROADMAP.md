@@ -12,7 +12,7 @@
 
 - E1a/E1b: local communication and operating modes; released in 0.2.0.
 - E1c: cloud MQTT feasibility research archived; no production MQTT implementation.
-- E2: explicit device synchronization; 0.3.0 release candidate in validation.
+- E2: explicit device synchronization; released in 0.3.0.
 - F: native scenes and effects.
 - G: sauna timer moved to a separate Home Assistant automation project.
 - H: documentation.
@@ -43,3 +43,7 @@
 - E2c.8c.4 completed: isolated installed package validated, HA minimum 2025.8.0 confirmed by all 219 tests; modern CI 219 tests + 173 subtests, 66 standalone tests, all five workflows passed. See [backend package report](docs/e2c8c-backend-package.md). Candidate artifacts subsequently validated; see E2c.8c acceptance below. No merge or release.
 
 - E2c.8c: technical packaging preparation complete (2026-12-03); both candidate workflows and independently verified artifacts passed. Official frontend HACS validation remains deferred until a matching published release asset exists. See [packaging acceptance](docs/e2c8c-packaging-acceptance.md). Next E2c.8d documentation, subject to project lead approval. No merge, release, tag or product version bump.
+
+## E2c.8d documentation
+
+- E2c.8d.1–7 implemented and statically reviewed on both feature branches, 2026-12-03. See [documentation acceptance](docs/e2c8d-documentation-acceptance.md). Four review findings corrected; 96 current document file links checked, no missing targets. Final correction/documentation CI pending verification. Practical installation/migration/rollback, screenshots and stable public links remain release-preparation gates. Next E2c.8e, subject to project lead approval. No merge, tag, release or version bump.
