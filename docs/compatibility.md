@@ -24,3 +24,7 @@ Additional read-only light attributes: brightness_white and brightness_colour (H
 Hybrid, LAN-only and Cloud-only have been exercised on the reference hardware; not every feature was individually live-tested in every mode. Eight scene blocks were verified in LAN-only mode. Some OEM presets lack individual hardware readback and optical rendering is device-dependent. A white-looking intermediate in a green/magenta gradient was observed; cause unconfirmed. OEM catalog fidelity is verified at the data level, not a guarantee of every physical effect. Other regional brands and endpoints are not guaranteed.
 
 The integration uses an unofficial mobile HTTPS API. Provider changes can affect initialization and cloud-dependent operation. LAN-only requires usable cached metadata.
+
+## Versioned candidate acceptance
+
+The 0.5.0 candidate passed manual update, persistence, three-mode regression (including LAN-only offline restart) and code rollback/reinstallation on the reference device, as reported by the project lead. See [E2c.8e practical acceptance](e2c8e-practical-acceptance.md). The read-only live check remains deferred; full backup restore and clean install are unverified. HA Core 2026.12.0 compatibility is [being prepared](e2c8e-ha-upgrade.md), not yet established.
