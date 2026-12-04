@@ -18,7 +18,7 @@ Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with 
 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
 
-> This documentation describes version 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
+> This documentation describes Marketplace preparation candidate 0.5.1, based on published 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
 
 ## Features
 
@@ -33,7 +33,7 @@ Independent development of [buggedcom/hass-ledvance](https://github.com/buggedco
 
 ## Requirements and device support
 
-Version 0.5.0 requires Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
+Versions 0.5.0 and 0.5.1 require Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
 
 Initial setup needs a LEDVANCE account and internet access to obtain device metadata, including local keys and schemas. No separate Tuya developer account is required. Local control requires network reachability from the HA host.
 
@@ -102,6 +102,7 @@ Report issues with the integration version, HA version, operating mode, device m
 - [Roadmap](ROADMAP.md)
 - [Publication and HACS acceptance](docs/e2c8f-publication-acceptance.md)
 - [Marketplace readiness](docs/e2c9-marketplace-readiness.md)
+- [Marketplace release candidate](docs/e2c9b5-release-candidate.md)
 - [Packaging acceptance](docs/e2c8c-packaging-acceptance.md)
 - [Practical installation and rollback acceptance](docs/e2c8e-practical-acceptance.md)
 - [HA 2026.12.0 upgrade acceptance](docs/e2c8e-ha-upgrade.md)
