@@ -33,3 +33,19 @@ Full Git blob comparison to main: backend 7 changed/new files (README, ROADMAP, 
 - Version bump, final candidate validation, merge, release and catalog submission require separate approval.
 
 This report is documentation only; adding it creates a new revision and may trigger CI again. The package audit and run links above apply to the explicitly identified tested revisions, not a subsequent report commit. No functional change, version bump, merge, tag or release.
+
+## Operator-reported visual acceptance — 2026-12-04
+
+7/7 OK; 0 NOK, 0 deferred, 0 open. Project lead confirmed the following on the pre-layout-adjustment Marketplace branches:
+
+| ID | Check | Result |
+| --- | --- | --- |
+| V01 | Backend README renders correctly on GitHub | OK |
+| V02 | Frontend README renders correctly on GitHub | OK |
+| V03 | Four screenshots visible and sensibly arranged | OK |
+| V04 | Backend installation button opens correct repository in HA | OK |
+| V05 | Frontend installation button opens correct repository in HA | OK |
+| V06 | Marketplace README renders correctly | OK |
+| V07 | Brand icon and logo render correctly in HA | OK |
+
+Observation: consider moving the Marketplace link button directly below the status badges; otherwise looks good. E2c.9b.4a explicitly approved: both README buttons moved below badges inside the same exclusion block. No change to button URLs or Marketplace-visible content. Visual results above are operator-reported, not an independent browser inspection; final layout recheck remains appropriate. Exact live catalog/Core endpoint checks and independent public-release re-download remain open. No version bump, merge, tag or release authorized.
