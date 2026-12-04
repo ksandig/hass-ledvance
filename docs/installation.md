@@ -1,10 +1,10 @@
 # Installation, updates and recovery
 
-This guide targets version 0.5.0; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation remain unverified. Managed HACS installation passed H01–H20 on HA 2026.12.0.
+This guide targets candidate 0.5.1 and published 0.5.0; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation remain unverified. Managed HACS installation passed H01–H20 on HA 2026.12.0.
 
 ## Before you start
 
-- Check [compatibility](compatibility.md): HA 2025.8.0 or later for 0.5.0, compatible device, LEDVANCE account and internet for initial setup. For LAN control, the HA host must reach the device.
+- Check [compatibility](compatibility.md): HA 2025.8.0 or later for 0.5.0 / 0.5.1, compatible device, LEDVANCE account and internet for initial setup. For LAN control, the HA host must reach the device.
 - Make a Home Assistant backup before installing, updating or migrating. Include configuration, custom components and dashboard/storage data. Keep a recoverable copy outside the HA host and retain its recovery credentials securely. Verify that the backup is complete and accessible.
 - Record HA version, installed integration version/source, operating mode, entity IDs, device/area assignments, existing scene names and relevant automations. Keep a copy of the previous integration directory or exact published release. Do not publish these records if they contain private data.
 - The paths below assume /config is your HA configuration directory; adapt for other installations.
@@ -67,3 +67,5 @@ See [troubleshooting](troubleshooting.md).
 ## Marketplace and My Home Assistant
 
 [Open in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration). Until central catalog admission, add the repository as a custom repository. Catalog admission is not yet confirmed. Existing installations must retain their configuration entries. See [publication acceptance](e2c8f-publication-acceptance.md).
+
+The 0.5.1 candidate has no intended functional changes; use published 0.5.0 until the new release is separately approved and published. Candidate installation and post-publication HACS update are distinct checks.
