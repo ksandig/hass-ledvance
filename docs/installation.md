@@ -69,3 +69,5 @@ See [troubleshooting](troubleshooting.md).
 [Open in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration). Until central catalog admission, add the repository as a custom repository. Catalog admission is not yet confirmed. Existing installations must retain their configuration entries. See [publication acceptance](e2c8f-publication-acceptance.md).
 
 The 0.5.1 candidate has no intended functional changes; use published 0.5.0 until the new release is separately approved and published. Candidate installation and post-publication HACS update are distinct checks.
+
+For companion-card updates preserve the actual manager-selected resource URL; refer to the companion installation and troubleshooting guides for cache invalidation and compressed JavaScript files. R01–R16 passed on the recorded candidate revisions; managed update after publication remains separate.
