@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1 — Marketplace Preparation
+
+- Correct standard and high-resolution brand logo assets.
+- My Home Assistant installation button below status badges; Marketplace-specific README exclusion markers.
+- Record practical HACS acceptance and Marketplace visual/technical acceptance.
+- No functional changes from 0.5.0; existing compatibility, configuration and data formats remain unchanged.
+- Practical candidate acceptance R01–R16 passed after cache invalidation; publication remains subject to separate approval. Catalog admission is not implied.
+
 ## 0.5.0
 
 See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for publication status and availability.

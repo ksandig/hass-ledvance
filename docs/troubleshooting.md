@@ -25,3 +25,7 @@ Start with the exact installed HA and integration versions, operating mode, devi
 Use [GitHub issues](https://github.com/ksandig/hass-ledvance/issues). Include reproducible steps, expected and actual behaviour, HA/integration versions, mode, device model, and a short relevant redacted log excerpt. Explain whether native HA controls work independently of the companion card. Never upload complete config entries, device caches, credentials, local keys, tokens, private device IDs or unredacted IP/name information. If enabling integration debug logging, disable it after reproducing the issue and review the log locally before sharing.
 
 If a recent update caused the problem, follow the [rollback instructions](installation.md#rollback) rather than deleting persistent data.
+
+## Companion card stale build
+
+If native controls work but the card logs an older version, verify the installed frontend file and the actual registered resource URL separately. See the [companion troubleshooting guide](https://github.com/ksandig/lovelace-ledvance-lights/blob/main/docs/troubleshooting.md) and [candidate incident report](e2c9b5-release-candidate.md). Do not recreate the backend entry to resolve a browser cache issue.

@@ -1,5 +1,7 @@
 # HASS Ledvance — local-first Home Assistant integration
 
+<!-- ha-marketplace:exclude-start -->
+
 [![HACS Validation](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml)
 [![Hassfest](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml)
 [![Tests](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml)
@@ -8,11 +10,15 @@
 [![HA 2026.12](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml)
 [![Release candidate](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml)
 
+[![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration)
+
+<!-- ha-marketplace:exclude-end -->
+
 Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with local control preferred and cloud access optional after initialization.
 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
 
-> This documentation describes version 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
+> This documentation describes Marketplace preparation version 0.5.1, based on published 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
 
 ## Features
 
@@ -27,13 +33,17 @@ Independent development of [buggedcom/hass-ledvance](https://github.com/buggedco
 
 ## Requirements and device support
 
-Version 0.5.0 requires Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
+Versions 0.5.0 and 0.5.1 require Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
 
 Initial setup needs a LEDVANCE account and internet access to obtain device metadata, including local keys and schemas. No separate Tuya developer account is required. Local control requires network reachability from the HA host.
 
 See [compatibility and limitations](docs/compatibility.md).
 
 ## Installation
+
+Use the Home Assistant Marketplace or HACS (custom repository until catalog admission). Back up your HA configuration before migration or updates. See the [installation and migration guide](docs/installation.md).
+
+<!-- ha-marketplace:exclude-start -->
 
 For published releases:
 
@@ -45,7 +55,11 @@ For published releases:
 
 For manual installation, copy the selected release's `custom_components/hass_ledvance` directory into the HA configuration directory's `custom_components` folder, then restart.
 
-Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. The historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, clean installation, full backup restore and managed download remain separate checks.
+<!-- ha-marketplace:exclude-end -->
+
+After installation, restart HA and add **Ledvance / Tuya** via Settings → Devices & services if not already configured.
+
+Before updating or switching from the original repository, make a Home Assistant backup. Both repositories use the same domain; do not install them concurrently or delete an existing config entry merely to switch installation source. Verify devices, entities and scenes after restarting. See the [installation, migration and rollback guide](docs/installation.md); the 0.5.0 manual candidate update and code rollback passed on the reference installation. The historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, clean installation and full backup restore remain unverified. Managed HACS installation passed on the reference installation.
 
 ## Operating modes
 
@@ -86,12 +100,19 @@ Report issues with the integration version, HA version, operating mode, device m
 - [Compatibility](docs/compatibility.md)
 - [Changelog](CHANGELOG.md)
 - [Roadmap](ROADMAP.md)
+- [Publication and HACS acceptance](docs/e2c8f-publication-acceptance.md)
+- [Marketplace readiness](docs/e2c9-marketplace-readiness.md)
+- [Marketplace release candidate](docs/e2c9b5-release-candidate.md)
 - [Packaging acceptance](docs/e2c8c-packaging-acceptance.md)
 - [Practical installation and rollback acceptance](docs/e2c8e-practical-acceptance.md)
 - [HA 2026.12.0 upgrade acceptance](docs/e2c8e-ha-upgrade.md)
 - [Final candidate acceptance](docs/e2c8e-final-candidate-acceptance.md)
 
+<!-- ha-marketplace:exclude-start -->
+
 For architecture, local tests, CI and candidate packaging, see the [developer guide](docs/development.md). Automated tests complement real-device testing. Candidate CI artifacts are not published releases.
+
+<!-- ha-marketplace:exclude-end -->
 
 ## License and credits
 
