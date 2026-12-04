@@ -18,7 +18,7 @@ Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with 
 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
 
-> This documentation describes Marketplace preparation candidate 0.5.1, based on published 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
+> This documentation describes Marketplace preparation version 0.5.1, based on published 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
 
 ## Features
 
