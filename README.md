@@ -10,6 +10,8 @@
 [![HA 2026.12](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/ha-2026-12.yml)
 [![Release candidate](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/release-candidate.yml)
 
+[![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration)
+
 <!-- ha-marketplace:exclude-end -->
 
 Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with local control preferred and cloud access optional after initialization.
@@ -17,12 +19,6 @@ Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
 
 > This documentation describes version 0.5.0. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
-
-<!-- ha-marketplace:exclude-start -->
-
-[![Open in Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration)
-
-<!-- ha-marketplace:exclude-end -->
 
 ## Features
 
