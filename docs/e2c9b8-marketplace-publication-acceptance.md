@@ -11,7 +11,7 @@ Frontend [0.1.1](https://github.com/ksandig/lovelace-ledvance-lights/releases/ta
 | frontend JS | 120451 | dea278671cbfabb1b71bb616f82268ff5b8a80cb4008edc78009536d04b7d3f8 |
 | frontend SHA256SUMS | 94 | 1cf6bc26de06e7cf7ca9953397237e406b83880971a176e9bd9bacf7e14b016a |
 
-Metadata matches previously accepted CI references. Independent download of all four public assets remains open; earlier assistant reported DNS failures. Operator confirmed installed frontend hash (P15). Do not treat metadata or the installed frontend alone as proof of all public downloads.
+Metadata matches previously accepted CI references. Independent public download of all four assets passed on the operator's ha-testbench; see E2c.9b.8a evidence below. Operator confirmed installed frontend hash (P15). Do not treat metadata or the installed frontend alone as proof of all public downloads.
 
 ## Post-release validation
 [Backend HACS](https://github.com/ksandig/hass-ledvance/actions/runs/47343505481), rerun job 145093434596, 10/10 at 13:53:55 UTC, last_version 0.5.1.
@@ -47,7 +47,26 @@ HA 2026.12.0; 20/20 passed, zero NOK, deferred or open, no observations. Both in
 Screenshot evidence: /local/community/lovelace-ledvance-lights/lovelace-ledvance-lights.js?v=1479828685-0.1.1, JavaScript module; console 0.1.1 / f85c77821c3e3e1fd54b74b9d905ecae85e49335. Marketplace automatically updated the query parameter on this installation. Preserve the manager-selected resource URL. R10 manual candidate cache incident resolved previously. E2c.9b practical total 43/43 (7 visual, 16 candidate including retest, 20 managed update).
 
 ## Catalog and domain preflight
-Current hacs/default source revision 8d8d745fc824f5b03bf0fb7cf1de9e857ad49ca5: all seven categories, blacklist, removed, critical and removed publishers checked; neither repository listed, owner ksandig not blocked. Core component path hass_ledvance returned HTTP 404 on dev and 2026.12.0. Exact live checks pending operator execution of read-only SSH verification against https://data-v2.hacs.xyz/{category}/repositories.json (all seven categories), https://data-v2.hacs.xyz/removed/repositories.json and https://next.home-assistant.io/integrations.json. Validator reference: https://github.com/hacs/default/tree/8d8d745fc824f5b03bf0fb7cf1de9e857ad49ca5/scripts/check . Record actual output before closing external checks.
+Current hacs/default source revision 8d8d745fc824f5b03bf0fb7cf1de9e857ad49ca5: all seven categories, blacklist, removed, critical and removed publishers checked; neither repository listed, owner ksandig not blocked. Core component path hass_ledvance returned HTTP 404 on dev and 2026.12.0. Exact live checks subsequently passed during operator execution of read-only SSH verification against https://data-v2.hacs.xyz/{category}/repositories.json (all seven categories), https://data-v2.hacs.xyz/removed/repositories.json and https://next.home-assistant.io/integrations.json. Validator reference: https://github.com/hacs/default/tree/8d8d745fc824f5b03bf0fb7cf1de9e857ad49ca5/scripts/check . Actual output recorded below.
 
 ## Closure boundary
-Technical and practical release acceptance passed; independent public downloads and exact live catalog/domain checks remain open external evidence. Documentation-only PR, not merged; no functional change, version bump, release/tag modification, catalog fork or submission. Separate approval required for catalog preparation/submission.
+Technical, practical and external release acceptance passed; the documentation PR remains pending review and CI. Documentation-only PR, not merged; no functional change, version bump, release/tag modification, catalog fork or submission. Separate approval required for catalog preparation/submission.
+
+## E2c.9b.8a — external verification completed
+
+Operator-supplied output from ha-testbench, Python 3.13.5, 2026-12-04T14:07:07.014953+00:00. HAOS SSH environment lacked python3; testbench used instead. Read-only public HTTPS checks, temporary files removed. Total 23, OK 23, NOK 0, ERROR 0, OVERALL PASS.
+
+All four independently downloaded public assets match the sizes and SHA256 values in the table above. Both SHA256SUMS contents match their corresponding payload names and computed digests. This is operator-executed evidence, not an assistant-local download.
+
+| Live category | Count | Both repositories absent |
+| --- | ---: | --- |
+| appdaemon | 55 | PASS |
+| integration | 6158 | PASS |
+| netdaemon | 4 | PASS |
+| plugin | 1370 | PASS |
+| python_script | 9 | PASS |
+| template | 12 | PASS |
+| theme | 136 | PASS |
+| removed | 569 | PASS |
+
+Exact live Core domain endpoint: hass_ledvance absent, no conflict. All 14 category checks, two removed checks, one Core check, four asset hashes and two checksum-content checks passed. External evidence closed for this dated snapshot; repeat if required before submission. No catalog fork or submission. Documentation-only PR remains unmerged pending separate approval.
