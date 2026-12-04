@@ -1,6 +1,6 @@
 # Installation, updates and recovery
 
-This guide targets version 0.5.0; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation and managed download remain unverified.
+This guide targets version 0.5.0; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation remain unverified. Managed HACS installation passed H01–H20 on HA 2026.12.0.
 
 ## Before you start
 
@@ -63,3 +63,7 @@ Stop using affected automations if necessary. Restore the previous compatible pu
 Back up first and decide whether you intend temporary removal or permanent deletion. Remove dependent card instances or automations only if no longer needed. For permanent removal, remove the integration entry in Settings → Devices & services, then remove the HACS download/repository as appropriate, or stop Core and remove the component directory for a manual installation. Restart and verify the integration is gone. Removing an entry may remove entities and associations; retained storage is not a supported reinstall strategy. Do not promise that deleting code erases all account or scene data. For complete data cleanup, use supported HA procedures and review any remaining storage with Core stopped, keeping a backup. Never delete unrelated HA storage. Removing only the frontend card does not uninstall this integration.
 
 See [troubleshooting](troubleshooting.md).
+
+## Marketplace and My Home Assistant
+
+[Open in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration). Until central catalog admission, add the repository as a custom repository. Catalog admission is not yet confirmed. Existing installations must retain their configuration entries. See [publication acceptance](e2c8f-publication-acceptance.md).
