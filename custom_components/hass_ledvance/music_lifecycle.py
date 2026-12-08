@@ -8,6 +8,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
 from .const import DOMAIN
+from .music_ownership import DeviceOwnership
 from .music_runtime import MusicRuntime, Worker
 
 # Separate storage: existing DOMAIN mapping contains only coordinators.
@@ -24,6 +25,7 @@ class MusicLifecycle:
 
     def __init__(self, hass: HomeAssistant, worker: Worker) -> None:
         self._worker = worker
+        self.ownership = DeviceOwnership()
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
         self._stopped = False
@@ -67,6 +69,7 @@ class MusicLifecycle:
 
     async def close(self) -> None:
         self._stopped = True
+        self.ownership.seal()
         if self._unsubscribe is not None:
             self._unsubscribe()
             self._unsubscribe = None
