@@ -296,3 +296,22 @@ async def test_startup_reconciliation_never_writes(state, expected):
     assert await controller.reconcile("device", device) == expected
     assert device.writes == []
     assert restarted.can_acquire("device") == (state == "original")
+
+
+@pytest.mark.asyncio
+async def test_external_change_supersedes_and_blocks_restore():
+    from custom_components.hass_ledvance.music_recovery_controller import ExternalDeviceChange
+
+    _, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+
+    async def observed_change():
+        raise ExternalDeviceChange("external power off")
+
+    with pytest.raises(ExternalDeviceChange):
+        await controller.execute(lease, observed_change)
+    assert journal.pending()[0].disposition == "superseded"
+    assert not journal.permits_output(lease)
+    with pytest.raises(RuntimeError, match="superseded"):
+        await controller.restore("device", device, expected_lease=lease)
+    assert device.writes == []

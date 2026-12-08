@@ -14,6 +14,10 @@ from .music_ownership import DeviceLease, DeviceOwnership
 from .music_recovery import RecoveryJournal, RecoveryRecord, Snapshot
 
 
+class ExternalDeviceChange(RuntimeError):
+    """Observed external power or mode change; never restore over it."""
+
+
 class RecoveryDevice(Protocol):
     async def read_dps(self) -> dict: ...
     async def write_dps(self, values: dict) -> None: ...
@@ -65,6 +69,9 @@ class RecoveryController:
                 raise RuntimeError("Music output not permitted")
             try:
                 await operation()
+            except ExternalDeviceChange:
+                await self._journal.supersede(lease)
+                raise
             except BaseException:
                 self._ownership.begin_retire(lease)
                 raise

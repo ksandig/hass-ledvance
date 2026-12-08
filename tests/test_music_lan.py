@@ -88,3 +88,29 @@ async def test_cancellation_drains_executor(hass):
     finally:
         release.set()
         await asyncio.gather(task, return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_external_mode_change_never_sends_frame(hass):
+    from custom_components.hass_ledvance.music_recovery_controller import ExternalDeviceChange
+
+    client = Client()
+    adapter = MusicLANAdapter(hass, lambda: client, Lock(), monitor_mode=True)
+    with pytest.raises(ExternalDeviceChange):
+        await adapter.send_frame(MusicFrame(1, 120), expires_at=monotonic() + 5)
+    assert client.calls == [[20, 21]]
+
+
+@pytest.mark.asyncio
+async def test_invalid_metadata_blocks_before_client_creation(hass):
+    def validate():
+        raise OSError("changed metadata")
+
+    def factory():
+        raise AssertionError("Must not create client")
+
+    adapter = MusicLANAdapter(hass, factory, Lock(), validate=validate)
+    with pytest.raises(OSError, match="changed metadata"):
+        await adapter.read_dps()
+    with pytest.raises(OSError, match="changed metadata"):
+        await adapter.send_frame(MusicFrame(1, 120), expires_at=monotonic() + 5)

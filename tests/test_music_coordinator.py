@@ -157,3 +157,17 @@ async def test_coordinator_adapter_managed_activation_and_override(hass, tmp_pat
         await lifecycle.close()
         hass.data.pop(MUSIC_DATA, None)
         await coordinator.async_shutdown()
+
+
+@pytest.mark.asyncio
+async def test_existing_adapter_rejects_changed_connection(hass):
+    coordinator = coordinator_with_device(hass, MODE_LAN_ONLY)
+    try:
+        with patch("custom_components.hass_ledvance.music_lan.tiny_tuya_factory") as factory:
+            adapter = coordinator.music_lan_adapter("dev")
+            coordinator.data["dev"] = replace(coordinator.data["dev"], lan_ip="192.0.2.2")
+            with pytest.raises(OSError, match="metadata changed"):
+                await adapter.read_dps()
+            factory.return_value.assert_not_called()
+    finally:
+        await coordinator.async_shutdown()

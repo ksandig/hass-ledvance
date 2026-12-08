@@ -668,10 +668,19 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
             raise HomeAssistantError("Music mode not declared")
         if not (device.lan_ip and device.local_key and device.version):
             raise HomeAssistantError("Local music connection metadata unavailable")
+        connection = (device.lan_ip, device.local_key, device.version)
+
+        def validate():
+            current = (self.data or {}).get(device_id)
+            if (self._stopping or self._sync_pending_reload or self.mode == MODE_CLOUD_ONLY
+                    or current is None or current.device_id != device_id
+                    or (current.lan_ip, current.local_key, current.version) != connection):
+                raise OSError("Music LAN metadata changed; recovery requires reconciliation")
+
         return MusicLANAdapter(
             self.hass,
             tiny_tuya_factory(device_id, device.lan_ip, device.local_key, device.version),
-            self._device_io_lock(device_id),
+            self._device_io_lock(device_id), validate=validate, monitor_mode=True,
         )
 
     async def async_execute_command(

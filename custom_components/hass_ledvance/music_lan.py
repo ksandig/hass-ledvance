@@ -14,6 +14,7 @@ from typing import TypeVar
 from homeassistant.core import HomeAssistant
 
 from .music_codec import MusicFrame
+from .music_recovery_controller import ExternalDeviceChange
 from .local_control import _response_dps
 
 T = TypeVar("T")
@@ -24,12 +25,19 @@ class MusicLANAdapter:
 
     def __init__(
         self, hass: HomeAssistant, factory: Callable, io_lock: Lock,
+        *, validate: Callable[[], None] | None = None, monitor_mode: bool = False,
     ) -> None:
         self._hass = hass
         self._factory = factory
         self._io_lock = io_lock
+        self._validate = validate
+        self._monitor_mode = monitor_mode
+        self._last_mode_check = float('-inf')
 
     async def _invoke(self, operation: Callable[[], T]) -> T:
+        if self._validate is not None:
+            self._validate()
+
         def locked() -> T:
             with self._io_lock:
                 return operation()
@@ -94,6 +102,14 @@ class MusicLANAdapter:
             if not monotonic() < expires_at:
                 return False
             device = self._factory()
+            if self._monitor_mode and monotonic() - self._last_mode_check >= 2.0:
+                device.add_dps_to_request([20, 21])
+                observed = _response_dps(device.status())
+                if type(observed.get('20')) is not bool or not isinstance(observed.get('21'), str):
+                    raise OSError('Music mode readback unavailable')
+                if observed['20'] is False or observed['21'] != 'music':
+                    raise ExternalDeviceChange('Device left music mode')
+                self._last_mode_check = monotonic()
             if not monotonic() < expires_at:
                 return False
             self._check(device.set_multiple_values({"27": payload}, nowait=True), unconfirmed=True)
