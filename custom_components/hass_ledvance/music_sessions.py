@@ -119,7 +119,10 @@ class MusicSessions:
             feature.audio_time, feature.rms, feature.peak, feature.flux,
             feature.received, *feature.bands,
         )
-        if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values):
+        try:
+            if any(type(v) not in (int, float) or not math.isfinite(v) or v < 0 for v in values):
+                return False
+        except OverflowError:
             return False
         if feature.audio_time <= state.last_audio_time or feature.received > monotonic():
             return False

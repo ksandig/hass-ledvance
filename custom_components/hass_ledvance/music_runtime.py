@@ -6,6 +6,7 @@ No device access or network implementation is supplied by this module.
 from __future__ import annotations
 
 import asyncio
+from time import monotonic
 from collections.abc import Awaitable, Callable
 
 from .music_effect_engine import Settings
@@ -102,6 +103,17 @@ class MusicRuntime:
                 self._effects[light].accept(producer, feature)
         return True
 
+    async def renew_direct(self, producer: Producer) -> Producer:
+        """Fence a reconnect without losing per-light effect history."""
+        async with self._lock:
+            if self._closed or producer.source.mode != "direct":
+                raise ValueError("Inactive Direct producer")
+            replacement = self._registry.renew(producer)
+            for light, active in tuple(self._subscriptions.items()):
+                if active == producer:
+                    self._subscriptions[light] = replacement
+            return replacement
+
     def configure_effect(self, light: str, settings: Settings) -> None:
         """Explicit configuration starts a new independent effect state."""
         if light not in self._subscriptions:
@@ -115,6 +127,16 @@ class MusicRuntime:
         if effect is None or producer is None or self.latest(light) is None:
             return None
         return effect.tick(producer, now)
+
+    def tick_all(self) -> dict[str, MusicFrame]:
+        """Poll virtual outputs with the runtime's monotonic clock."""
+        now = monotonic()
+        frames = {}
+        for light in tuple(self._effects):
+            frame = self.tick_effect(light, now)
+            if frame is not None:
+                frames[light] = frame
+        return frames
 
     def latest(self, light: str) -> AudioFeature | None:
         producer = self._subscriptions.get(light)

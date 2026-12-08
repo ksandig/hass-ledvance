@@ -48,6 +48,11 @@ class EffectSession:
         if monotonic() - feature.received > 0.5:
             return False
         previous = self.feature
+        if previous is not None and producer == self.producer:
+            if feature.sequence <= previous.sequence or feature.audio_time <= previous.audio_time:
+                return False
+            if feature.received < previous.received:
+                return False
         if (
             producer != self.producer
             or previous is None
