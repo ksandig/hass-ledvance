@@ -1,0 +1,5 @@
+# E3c.2b.4b override hardening
+
+All six workflows at 48313454 succeeded. Coordinator now evaluates nonempty intent inside controller fencing when recovery is explicitly enabled, returns actual LAN/cloud outcome internally while preserving public None return, detaches the canonical device subscription after durable supersession and before replacement. Empty intent leaves music untouched; only confirmed LAN clears the superseded record. Cloud/unknown or exception retains it for explicit reconciliation. Existing inactive path preserves original command locking and evaluation. Four parameterized controller cases added. CI pending.
+
+Remaining: automatic recovery initialization and safe startup reconciliation, integration tests through actual coordinator, cancellation draining for existing command path, physical subscription identity binding, external changes, poll/command revisions, lifecycle cleanup and scheduler/device wiring. Legacy internal override remains for existing tests; production coordinator uses override_command. No live hardware, no main modifications.

@@ -225,3 +225,48 @@ async def test_override_waits_for_inflight_music():
     finally:
         release.set()
         await asyncio.gather(running, *([override] if override else []), return_exceptions=True)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("result", ["lan", "cloud", None])
+async def test_override_command_outcome(result):
+    owner, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    calls = []
+
+    async def detach(current):
+        assert current == lease
+        assert journal.pending()[0].disposition == "superseded"
+        assert not journal.permits_output(lease)
+        calls.append("detach")
+
+    async def command(values):
+        assert values == {"20": False}
+        calls.append("command")
+        return result
+
+    assert await controller.override_command(
+        "device", lambda: {"20": False}, command, detach
+    ) == result
+    assert calls == ["detach", "command"]
+    if result == "lan":
+        assert journal.pending() == ()
+        assert owner.count == 0
+    else:
+        assert journal.pending()[0].disposition == "superseded"
+        assert owner.count == 1
+
+
+@pytest.mark.asyncio
+async def test_empty_command_does_not_interrupt_music():
+    _, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+
+    async def unexpected(*args):
+        raise AssertionError("No-op must not detach or write")
+
+    assert await controller.override_command(
+        "device", lambda: {}, unexpected, unexpected
+    ) is None
+    assert journal.permits_output(lease)
+    assert journal.pending()[0].disposition == "restore"

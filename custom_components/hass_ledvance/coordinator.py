@@ -649,18 +649,24 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
 
         lifecycle = self.hass.data.get(MUSIC_DATA)
 
-        async def operation():
+        if lifecycle is None or not lifecycle.recovery_enabled:
             await self._async_execute_command(device_id, command, scene_id=scene_id)
+            return
 
-        if lifecycle is None:
-            await operation()
-        else:
-            await lifecycle.async_override(device_id, operation)
+        def build():
+            if self._stopping:
+                raise HomeAssistantError("Integration is reloading")
+            return command() if callable(command) else command
+
+        async def operation(values):
+            return await self._async_execute_command(device_id, values, scene_id=scene_id)
+
+        await lifecycle.async_override_command(device_id, build, operation)
 
     async def _async_execute_command(
         self, device_id: str, command: dict | Callable[[], dict],
         *, scene_id: Callable[[], str | None] | None = None
-    ) -> None:
+    ) -> str | None:
         """Serialize commands and reject stale poll results."""
         from .local_control import async_send_command
 
@@ -724,6 +730,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                     self._schedule_cloud_confirmation(device_id, dps, self._command_revision[device_id])
                 else:
                     self._cloud_wakeup.set()
+            return success
 
     def _schedule_cloud_confirmation(self, device_id: str, dps: dict, revision: int) -> None:
         if self._stopping or self.mode != MODE_CLOUD_ONLY:

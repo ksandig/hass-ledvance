@@ -87,6 +87,28 @@ class RecoveryController:
             await self._journal.resolve(current, verified=True)
             self._ownership.release(record.lease)
 
+    async def override_command(
+        self, device_id: str, build: Callable[[], dict],
+        operation: Callable[[dict], Awaitable[str | None]],
+        detach: Callable[[DeviceLease], Awaitable[None]],
+    ) -> str | None:
+        """Evaluate intent inside the fence; only confirmed LAN resolves recovery."""
+        async with self._lock_for(device_id):
+            values = build()
+            if not values:
+                return None
+            record = next((r for r in self._journal.pending()
+                           if r.lease.device_id == device_id), None)
+            if record is None:
+                return await operation(values)
+            await self._journal.supersede(record.lease)
+            await detach(record.lease)
+            result = await operation(values)
+            if result == "lan":
+                await self._journal.resolve(self._record(device_id), verified=True)
+                self._ownership.release(record.lease)
+            return result
+
     async def restore(
         self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
     ) -> None:

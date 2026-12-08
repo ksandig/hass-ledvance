@@ -40,6 +40,10 @@ class MusicLifecycle:
             EVENT_HOMEASSISTANT_STOP, self._async_stop
         )
 
+    @property
+    def recovery_enabled(self) -> bool:
+        return self._recovery_enabled
+
     async def async_load_recovery(self) -> None:
         """Explicitly load recovery before enabling physical device acquisition."""
         await self.recovery.async_load()
@@ -50,6 +54,18 @@ class MusicLifecycle:
             await operation()
             return
         await self.controller.override(device_id, operation)
+
+    async def async_override_command(self, device_id, build, operation):
+        if not self._recovery_enabled:
+            return await operation(build())
+
+        async def detach(lease):
+            runtime = self._entries.get(lease.entry_id)
+            if runtime is not None:
+                # Physical subscriptions must use canonical device IDs.
+                await runtime.detach(lease.device_id)
+
+        return await self.controller.override_command(device_id, build, operation, detach)
 
     @callback
     def add(self, entry_id: str) -> MusicRuntime:
