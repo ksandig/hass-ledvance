@@ -640,6 +640,39 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         with self._poll_locks_guard:
             return self._poll_locks.setdefault(device_id, threading.Lock())
 
+    def music_lan_adapter(self, device_id: str):
+        """Resolve a supported local light using the existing LAN I/O lock.
+
+        Internal only; callers still require lifecycle ownership and recovery.
+        No cloud lookup, connection attempt or automatic music activation.
+        """
+        from .music_lan import MusicLANAdapter, tiny_tuya_factory
+
+        device = (self.data or {}).get(device_id)
+        if self._stopping or self._sync_pending_reload or self.mode == MODE_CLOUD_ONLY:
+            raise HomeAssistantError("Local music unavailable in current integration state")
+        if device is None or device.device_id != device_id or device.device_type != "light":
+            raise HomeAssistantError("Unknown or unsupported music device")
+        mapping = {
+            "switch_led": "20", "work_mode": "21", "bright_value": "22",
+            "temp_value": "23", "colour_data": "24", "scene_data": "25",
+            "music_data": "27",
+        }
+        if any(str(device.dps_map.get(code)) != dp for code, dp in mapping.items()):
+            raise HomeAssistantError("Unsupported music DPS mapping")
+        modes = [item.get("property", {}).get("range", [])
+                 for item in device.schema if item.get("code") == "work_mode"
+                 and isinstance(item.get("property"), dict)]
+        if not any(isinstance(values, list) and "music" in values for values in modes):
+            raise HomeAssistantError("Music mode not declared")
+        if not (device.lan_ip and device.local_key and device.version):
+            raise HomeAssistantError("Local music connection metadata unavailable")
+        return MusicLANAdapter(
+            self.hass,
+            tiny_tuya_factory(device_id, device.lan_ip, device.local_key, device.version),
+            self._device_io_lock(device_id),
+        )
+
     async def async_execute_command(
         self, device_id: str, command: dict | Callable[[], dict],
         *, scene_id: Callable[[], str | None] | None = None
