@@ -1,0 +1,90 @@
+"""Internal recovery controller with serialized device operations.
+
+Adapters must await actual completion of I/O, including cancellation cleanup.
+Only trusted callers may supply a canonical device ID and adapter.
+No automatic startup restore or HA command integration is enabled here.
+"""
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from typing import Protocol
+
+from .music_ownership import DeviceLease, DeviceOwnership
+from .music_recovery import RecoveryJournal, RecoveryRecord, Snapshot
+
+
+class RecoveryDevice(Protocol):
+    async def read_dps(self) -> dict: ...
+    async def write_dps(self, values: dict) -> None: ...
+
+
+class RecoveryController:
+    """Serialize start, music operations and verified restoration."""
+
+    def __init__(self, ownership: DeviceOwnership, journal: RecoveryJournal) -> None:
+        self._ownership = ownership
+        self._journal = journal
+        # One lock intentionally serializes all operations in this initial controller.
+        self._lock = asyncio.Lock()
+
+    def _record(self, device_id: str) -> RecoveryRecord:
+        for record in self._journal.pending():
+            if record.lease.device_id == device_id:
+                return record
+        raise RuntimeError("No pending device recovery")
+
+    async def prepare(
+        self, device_id: str, entry_id: str, session_id: str, adapter: RecoveryDevice
+    ) -> DeviceLease:
+        async with self._lock:
+            lease = self._ownership.acquire(device_id, entry_id, session_id)
+            if self._journal.permits_output(lease):
+                return lease
+            try:
+                snapshot = Snapshot.from_dps(await adapter.read_dps())
+                await self._journal.prepare(lease, snapshot)
+            except BaseException:
+                # A cancelled/ambiguous save may already have persisted a record.
+                # Retain the fence rather than guess whether cleanup is safe.
+                self._ownership.begin_retire(lease)
+                if self._journal.can_acquire(device_id):
+                    self._ownership.release(lease)
+                raise
+            return lease
+
+    async def execute(
+        self, lease: DeviceLease, operation: Callable[[], Awaitable[None]]
+    ) -> None:
+        """Check both fences inside the I/O serialization boundary."""
+        async with self._lock:
+            if not self._journal.permits_output(lease):
+                raise RuntimeError("Music output not permitted")
+            try:
+                await operation()
+            except BaseException:
+                self._ownership.begin_retire(lease)
+                raise
+
+    async def restore(
+        self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
+    ) -> None:
+        """Explicit restore only; callers must reconcile external changes first."""
+        async with self._lock:
+            record = self._record(device_id)
+            if record.lease != expected_lease or record.disposition != "restore":
+                raise RuntimeError("Recovery record changed or superseded")
+            self._ownership.begin_retire(record.lease)
+            values = record.snapshot.dps()
+            # Restore parameters before the operating mode and final power state.
+            # If originally off, switch off first to avoid an unwanted light flash.
+            if not record.snapshot.switch:
+                await adapter.write_dps({"20": False})
+            await adapter.write_dps({key: values[key] for key in ("22", "23", "24", "25")})
+            await adapter.write_dps({"21": values["21"]})
+            await adapter.write_dps({"20": values["20"]})
+            actual = Snapshot.from_dps(await adapter.read_dps())
+            if actual != record.snapshot:
+                raise RuntimeError("Recovery readback mismatch")
+            await self._journal.resolve(record, verified=True)
+            self._ownership.release(record.lease)

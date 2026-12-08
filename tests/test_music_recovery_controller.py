@@ -1,0 +1,147 @@
+"""Recovery controller with simulated device I/O and persistent journal contract."""
+import asyncio
+from copy import deepcopy
+
+import pytest
+
+from custom_components.hass_ledvance.music_ownership import DeviceOwnership
+from custom_components.hass_ledvance.music_recovery import RecoveryJournal, Snapshot
+from custom_components.hass_ledvance.music_recovery_controller import RecoveryController
+
+
+class Backend:
+    data = None
+
+    async def async_load(self):
+        return deepcopy(self.data)
+
+    async def async_save(self, data):
+        self.data = deepcopy(data)
+
+
+class Device:
+    def __init__(self):
+        self.original = Snapshot(False, "white", 298, 154, "008002F8008D", "00010203").dps()
+        self.state = self.original.copy()
+        self.writes = []
+        self.fail = False
+        self.ignore = False
+
+    async def read_dps(self):
+        return self.state.copy()
+
+    async def write_dps(self, values):
+        self.writes.append(values.copy())
+        if self.fail:
+            raise OSError("offline")
+        if not self.ignore:
+            self.state.update(values)
+
+
+async def setup():
+    owner = DeviceOwnership()
+    backend = Backend()
+    journal = RecoveryJournal(backend, owner)
+    owner.set_acquisition_guard(journal.can_acquire)
+    await journal.async_load()
+    return owner, backend, journal, RecoveryController(owner, journal), Device()
+
+
+@pytest.mark.asyncio
+async def test_verified_restore_and_stale_lease():
+    owner, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    await controller.execute(lease, lambda: device.write_dps({"20": True, "21": "music"}))
+    await controller.restore("device", device, expected_lease=lease)
+    assert device.state == device.original
+    assert device.writes[-4:] == [
+        {"20": False}, {k: device.original[k] for k in ("22", "23", "24", "25")},
+        {"21": "white"}, {"20": False},
+    ]
+    assert journal.pending() == ()
+    assert owner.count == 0
+    with pytest.raises(RuntimeError):
+        await controller.execute(lease, lambda: device.write_dps({"20": True}))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failure", ["offline", "mismatch"])
+async def test_restore_failure_preserves_record(failure):
+    owner, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    device.state["21"] = "music"
+    device.fail = failure == "offline"
+    device.ignore = failure == "mismatch"
+    with pytest.raises((OSError, ValueError, RuntimeError)):
+        await controller.restore("device", device, expected_lease=lease)
+    assert journal.pending()[0].lease == lease
+    assert not journal.permits_output(lease)
+    with pytest.raises(RuntimeError):
+        owner.acquire("device", "other", "new")
+    device.fail = device.ignore = False
+    await controller.restore("device", device, expected_lease=lease)
+    assert journal.pending() == ()
+
+
+@pytest.mark.asyncio
+async def test_restart_explicit_restore():
+    _, backend, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    device.state["21"] = "music"
+    new_owner = DeviceOwnership()
+    new_journal = RecoveryJournal(backend, new_owner)
+    new_owner.set_acquisition_guard(new_journal.can_acquire)
+    await new_journal.async_load()
+    restarted = RecoveryController(new_owner, new_journal)
+    await restarted.restore("device", device, expected_lease=lease)
+    assert device.state == device.original
+    assert new_journal.pending() == ()
+
+
+@pytest.mark.asyncio
+async def test_superseded_never_restored():
+    _, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    await journal.supersede(lease)
+    with pytest.raises(RuntimeError, match="superseded"):
+        await controller.restore("device", device, expected_lease=lease)
+    assert device.writes == []
+
+
+@pytest.mark.asyncio
+async def test_restore_waits_for_inflight_operation():
+    _, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    async def operation():
+        started.set()
+        await release.wait()
+        await device.write_dps({"21": "music"})
+
+    running = asyncio.create_task(controller.execute(lease, operation))
+    restore = None
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        restore = asyncio.create_task(controller.restore("device", device, expected_lease=lease))
+        await asyncio.sleep(0)
+        assert not restore.done()
+        release.set()
+        await asyncio.gather(running, restore)
+        assert device.state == device.original
+        assert journal.pending() == ()
+    finally:
+        release.set()
+        await asyncio.gather(running, *([restore] if restore else []), return_exceptions=True)
+
+
+@pytest.mark.asyncio
+async def test_incomplete_snapshot_releases_unused_reservation():
+    owner, _, journal, controller, device = await setup()
+    del device.state["25"]
+    with pytest.raises(KeyError):
+        await controller.prepare("device", "entry", "session", device)
+    assert owner.count == 0
+    assert journal.pending() == ()
+    assert device.writes == []
