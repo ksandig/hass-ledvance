@@ -1,0 +1,5 @@
+# E3c.2b qualification: stream admission policy
+
+All six workflows at 5ea01fe7 passed. Adds strict HTTP(S) URL parsing and DNS result validation for the future stream transport. Rejects credentials, nonstandard ports, literal addresses, local hostnames, malformed authority, non-global, multicast and translated addresses. Mixed public/private DNS fails closed. DNS resolution has a five-second timeout. 29 offline parameterized cases cover URL and DNS rejection and successful mocked resolution.
+
+This is admission only, not a live transport or an SSRF-safe fetch implementation. Next gate: use an isolated HTTP client with pinned validated DNS, TLS hostname verification, no environment proxy, redirects disabled or individually reauthorized, bounded read timeouts, and feed only audio bytes into a pipe-only FFmpeg subprocess. Never pass URLs directly to FFmpeg. Current local worker and manifest remain unchanged, no public API or live network access. Standard ports only are a conservative policy decision; some stations will require Direct playback or future explicit support. CI pending. No main changes.
