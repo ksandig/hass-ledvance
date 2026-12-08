@@ -12,6 +12,7 @@ from collections.abc import Awaitable, Callable
 from .music_effect_engine import Settings
 from .music_effect_session import EffectSession
 from .music_codec import MusicFrame
+from .music_scheduler import OutputScheduler
 from .music_sessions import AudioFeature, MusicSessions, Producer, SourceKey
 
 Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitable[None]]
@@ -33,6 +34,7 @@ class MusicRuntime:
         self._closed = False
         self._effects: dict[str, EffectSession] = {}
         self._retiring: dict[Producer, asyncio.Task[None]] = {}
+        self._scheduler: OutputScheduler | None = None
 
     async def _run(self, producer: Producer) -> None:
         await self._worker(producer, self._accept)
@@ -146,6 +148,15 @@ class MusicRuntime:
                 frames[light] = frame
         return frames
 
+    def start_virtual_output(self, sink: Callable[[dict[str, MusicFrame]], None]) -> None:
+        """Explicitly enable automatic virtual output, never hardware writes."""
+        if self._closed:
+            raise RuntimeError("Music runtime is closed")
+        if self._scheduler is not None:
+            raise RuntimeError("Virtual output already configured")
+        self._scheduler = OutputScheduler(self.tick_all, sink)
+        self._scheduler.start()
+
     def latest(self, light: str) -> AudioFeature | None:
         producer = self._subscriptions.get(light)
         if producer is not None and producer.source.mode == "hybrid":
@@ -162,6 +173,8 @@ class MusicRuntime:
     async def close(self) -> None:
         async with self._lock:
             self._closed = True
+            if self._scheduler is not None:
+                await self._scheduler.close()
             self._registry.close()
             self._subscriptions.clear()
             self._effects.clear()

@@ -1,0 +1,5 @@
+# E3c.2a.4 virtual scheduler checkpoint
+
+2026-12-08. All six workflows at abb274bb passed. Explicitly started OutputScheduler polls the runtime at a nominal 50 ms cadence using a monotonic clock, skips expired deadlines and forwards only nonempty batches to a synchronous virtual sink. Per-light interval, duplicate suppression and 500 ms freshness remain enforced by the existing effect sessions. Runtime close stops scheduler before retiring sessions. Sink errors stop the scheduler; no automatic restart or physical transport. Four regression cases cover overrun math, idempotent start/close, freshness/interval/cleanup and sink failure. CI pending.
+
+This is not a hard real-time scheduler. No hardware writes or acknowledgement handling. Physical adapter needs a separate asynchronous, fenced delivery mechanism and distinct last-attempted state. No public activation or HA automatic startup. Live URL authorization, actual network worker wiring, global quotas, late audio feature policy and independent FFT reference verification remain open; E3c.2a is not complete as a live radio solution.
