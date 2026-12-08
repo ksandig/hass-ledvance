@@ -2,7 +2,7 @@ name: Hassfest
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feature/e3-music-engine']
   pull_request:
 
 jobs:

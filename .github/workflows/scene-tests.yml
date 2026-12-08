@@ -1,5 +1,7 @@
 name: Scene unit tests
 on:
+  push:
+    branches: ['feature/e3-music-engine']
   pull_request:
   workflow_dispatch:
 permissions:

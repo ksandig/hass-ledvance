@@ -1,5 +1,7 @@
 name: HA 2026.12 compatibility
 on:
+  push:
+    branches: ['feature/e3-music-engine']
   pull_request:
     branches: [main]
   workflow_dispatch:
