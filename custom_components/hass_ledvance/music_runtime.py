@@ -23,6 +23,7 @@ class MusicRuntime:
         self._subscriptions: dict[str, Producer] = {}
         self._tasks: dict[Producer, asyncio.Task[None]] = {}
         self._closed = False
+        self._retiring: dict[Producer, asyncio.Task[None]] = {}
 
     async def _run(self, producer: Producer) -> None:
         await self._worker(producer, self._registry.publish)
@@ -36,10 +37,16 @@ class MusicRuntime:
         task = self._tasks.get(producer)
         if task is None:
             return
-        task.cancel()
-        # Shield the cleanup from cancellation of the calling request.
-        # Keep the task registered until cleanup actually completes.
-        await asyncio.shield(asyncio.gather(task, return_exceptions=True))
+        cleanup = self._retiring.get(producer)
+        if cleanup is None:
+            async def finish() -> None:
+                task.cancel()
+                await asyncio.gather(task, return_exceptions=True)
+
+            cleanup = asyncio.create_task(finish())
+            self._retiring[producer] = cleanup
+        await asyncio.shield(cleanup)
+        self._retiring.pop(producer, None)
         self._tasks.pop(producer, None)
 
     async def _collect(self) -> None:
@@ -56,6 +63,15 @@ class MusicRuntime:
             producer = self._registry.attach(light, source)
             self._subscriptions[light] = producer
             await self._collect()
+            if source.mode == "hybrid":
+                previous = self._tasks.get(producer)
+                if previous is not None and previous.done():
+                    await self._retire(producer)
+                    replacement = self._registry.renew(producer)
+                    for key, value in tuple(self._subscriptions.items()):
+                        if value == producer:
+                            self._subscriptions[key] = replacement
+                    producer = replacement
             if source.mode == "hybrid" and producer not in self._tasks:
                 task = asyncio.create_task(self._run(producer))
                 task.add_done_callback(self._observe)
@@ -69,9 +85,16 @@ class MusicRuntime:
             await self._collect()
 
     def publish(self, producer: Producer, feature: AudioFeature) -> bool:
+        if producer.source.mode != "direct":
+            return False
         return self._registry.publish(producer, feature)
 
     def latest(self, light: str) -> AudioFeature | None:
+        producer = self._subscriptions.get(light)
+        if producer is not None and producer.source.mode == "hybrid":
+            task = self._tasks.get(producer)
+            if task is None or task.done():
+                return None
         return self._registry.latest(light)
 
     @property

@@ -107,3 +107,61 @@ async def test_worker_failure_is_observed_and_retired():
         assert runtime.counts == (0, 0, 0)
     finally:
         await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_failed_worker_replaced_on_explicit_attach():
+    failed = asyncio.Event()
+
+    async def worker(producer, publish):
+        failed.set()
+        raise RuntimeError("decoder failure")
+
+    runtime = MusicRuntime(worker)
+    source = SourceKey("owner", "station", "hybrid")
+    try:
+        first = await runtime.attach("a", source)
+        await runtime.attach("b", source)
+        await asyncio.wait_for(failed.wait(), 1)
+        assert runtime.latest("a") is None
+        second = await runtime.attach("a", source)
+        assert second != first
+        assert await runtime.attach("b", source) == second
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_cancelled_detach_does_not_cancel_cleanup_again():
+    started = asyncio.Event()
+    cleaning = asyncio.Event()
+    release = asyncio.Event()
+    finished = asyncio.Event()
+
+    async def worker(producer, publish):
+        started.set()
+        try:
+            await asyncio.Future()
+        finally:
+            cleaning.set()
+            await release.wait()
+            finished.set()
+
+    runtime = MusicRuntime(worker)
+    try:
+        await runtime.attach("a", SourceKey("owner", "station", "hybrid"))
+        await asyncio.wait_for(started.wait(), 1)
+        detach = asyncio.create_task(runtime.detach("a"))
+        await asyncio.wait_for(cleaning.wait(), 1)
+        detach.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await detach
+        close = asyncio.create_task(runtime.close())
+        await asyncio.sleep(0)
+        release.set()
+        await asyncio.wait_for(close, 1)
+        assert finished.is_set()
+        assert runtime.counts == (0, 0, 0)
+    finally:
+        release.set()
+        await runtime.close()
