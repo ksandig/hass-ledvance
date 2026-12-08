@@ -93,6 +93,21 @@ class MusicLifecycle:
                 raise RuntimeError("Music lifecycle stopping during preparation")
             return lease
 
+    async def async_stop_device(self, lease: DeviceLease) -> None:
+        """Fence, detach and attempt restore of one explicitly prepared device."""
+        async with self._device_session_lock:
+            adapter = self._adapters.get(lease)
+            if adapter is None:
+                return
+            self.ownership.begin_retire(lease)
+            runtime = self._entries.get(lease.entry_id)
+            if runtime is not None:
+                await runtime.detach(lease.device_id)
+            record = next((r for r in self.recovery.pending() if r.lease == lease), None)
+            if record is not None and record.disposition == "restore":
+                await self.controller.restore(lease.device_id, adapter, expected_lease=lease)
+            self._adapters.pop(lease, None)
+
     async def _cleanup_entry(self, entry_id: str, runtime: MusicRuntime) -> None:
         """Fence output, drain workers, attempt recovery before coordinator unload."""
         async with self._device_session_lock:

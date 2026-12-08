@@ -163,3 +163,42 @@ async def test_startup_corrupt_journal_keeps_normal_commands_available(hass, tmp
         assert await backend.async_load() == {"schema": 999, "records": []}
     finally:
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+async def test_single_device_stop_preserves_other_subscription(hass, tmp_path, monkeypatch):
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    class Device:
+        def __init__(self):
+            self.original = {"20": False, "21": "white", "22": 298, "23": 154,
+                             "24": "008002F8008D", "25": "00010203"}
+            self.state = self.original.copy()
+
+        async def read_dps(self):
+            return self.state.copy()
+
+        async def write_dps(self, values):
+            self.state.update(values)
+
+    lifecycle = MusicLifecycle(hass, worker)
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        first, second = Device(), Device()
+        a = await lifecycle.async_prepare_device("entry", "a", "session", first)
+        b = await lifecycle.async_prepare_device("entry", "b", "session", second)
+        source = SourceKey("owner", "station", "direct")
+        await runtime.attach("a", source)
+        await runtime.attach("b", source)
+        await lifecycle.controller.execute(a, lambda: first.write_dps({"21": "music"}))
+        await lifecycle.async_stop_device(a)
+        assert first.state == first.original
+        assert runtime.counts == (1, 1, 0)
+        assert lifecycle.recovery.permits_output(b)
+        assert not lifecycle.recovery.permits_output(a)
+    finally:
+        await lifecycle.close()
