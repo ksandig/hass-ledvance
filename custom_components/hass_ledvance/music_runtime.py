@@ -8,6 +8,9 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 
+from .music_effect_engine import Settings
+from .music_effect_session import EffectSession
+from .music_codec import MusicFrame
 from .music_sessions import AudioFeature, MusicSessions, Producer, SourceKey
 
 Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitable[None]]
@@ -23,10 +26,11 @@ class MusicRuntime:
         self._subscriptions: dict[str, Producer] = {}
         self._tasks: dict[Producer, asyncio.Task[None]] = {}
         self._closed = False
+        self._effects: dict[str, EffectSession] = {}
         self._retiring: dict[Producer, asyncio.Task[None]] = {}
 
     async def _run(self, producer: Producer) -> None:
-        await self._worker(producer, self._registry.publish)
+        await self._worker(producer, self._accept)
 
     @staticmethod
     def _observe(task: asyncio.Task[None]) -> None:
@@ -80,6 +84,7 @@ class MusicRuntime:
 
     async def detach(self, light: str) -> None:
         async with self._lock:
+            self._effects.pop(light, None)
             self._registry.detach(light)
             self._subscriptions.pop(light, None)
             await self._collect()
@@ -87,7 +92,29 @@ class MusicRuntime:
     def publish(self, producer: Producer, feature: AudioFeature) -> bool:
         if producer.source.mode != "direct":
             return False
-        return self._registry.publish(producer, feature)
+        return self._accept(producer, feature)
+
+    def _accept(self, producer: Producer, feature: AudioFeature) -> bool:
+        if not self._registry.publish(producer, feature):
+            return False
+        for light, active in self._subscriptions.items():
+            if active == producer and light in self._effects:
+                self._effects[light].accept(producer, feature)
+        return True
+
+    def configure_effect(self, light: str, settings: Settings) -> None:
+        """Explicit configuration starts a new independent effect state."""
+        if light not in self._subscriptions:
+            raise ValueError("Unknown light subscription")
+        self._effects[light] = EffectSession(settings)
+
+    def tick_effect(self, light: str, now: float) -> MusicFrame | None:
+        """Return a virtual output candidate; never write to a device."""
+        effect = self._effects.get(light)
+        producer = self._subscriptions.get(light)
+        if effect is None or producer is None or self.latest(light) is None:
+            return None
+        return effect.tick(producer, now)
 
     def latest(self, light: str) -> AudioFeature | None:
         producer = self._subscriptions.get(light)
@@ -107,4 +134,5 @@ class MusicRuntime:
             self._closed = True
             self._registry.close()
             self._subscriptions.clear()
+            self._effects.clear()
             await self._collect()
