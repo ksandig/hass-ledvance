@@ -270,3 +270,29 @@ async def test_empty_command_does_not_interrupt_music():
     ) is None
     assert journal.permits_output(lease)
     assert journal.pending()[0].disposition == "restore"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("state,expected", [
+    ("original", "already_restored"),
+    ("changed", "conflict"),
+    ("music", "unverified"),
+    ("superseded", "superseded"),
+])
+async def test_startup_reconciliation_never_writes(state, expected):
+    _, backend, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    if state == "changed":
+        device.state["22"] = 500
+    elif state == "music":
+        device.state["21"] = "music"
+    elif state == "superseded":
+        await journal.supersede(lease)
+    owner = DeviceOwnership()
+    restarted = RecoveryJournal(backend, owner)
+    owner.set_acquisition_guard(restarted.can_acquire)
+    await restarted.async_load()
+    controller = RecoveryController(owner, restarted)
+    assert await controller.reconcile("device", device) == expected
+    assert device.writes == []
+    assert restarted.can_acquire("device") == (state == "original")

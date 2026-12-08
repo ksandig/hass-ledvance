@@ -35,6 +35,8 @@ class MusicLifecycle:
         self.ownership.set_acquisition_guard(self.recovery.can_acquire)
         self.controller = RecoveryController(self.ownership, self.recovery)
         self._recovery_enabled = False
+        self._startup_checked = False
+        self._startup_lock = asyncio.Lock()
         self._adapters: dict[DeviceLease, RecoveryDevice] = {}
         self._device_session_lock = asyncio.Lock()
         self._entries: dict[str, MusicRuntime] = {}
@@ -46,12 +48,36 @@ class MusicLifecycle:
 
     @property
     def recovery_enabled(self) -> bool:
-        return self._recovery_enabled
+        return self._recovery_enabled or self._startup_checked
 
     async def async_load_recovery(self) -> None:
         """Explicitly load recovery before enabling physical device acquisition."""
-        await self.recovery.async_load()
-        self._recovery_enabled = True
+        async with self._startup_lock:
+            if self._recovery_enabled:
+                return
+            await self.recovery.async_load()
+            self._recovery_enabled = True
+
+    async def async_startup_recovery(self) -> None:
+        """Load journal once before normal entity commands become available."""
+        async with self._startup_lock:
+            if self._startup_checked:
+                return
+            try:
+                if not self._recovery_enabled:
+                    await self.recovery.async_load()
+                    self._recovery_enabled = True
+            except Exception:
+                # Ordinary HA controls must remain usable; physical music is blocked.
+                # No automatic restore can run against an unreadable journal.
+                _LOGGER.error("Music recovery journal unavailable; physical music disabled")
+            self._startup_checked = True
+
+    async def async_reconcile_device(self, device_id: str, adapter: RecoveryDevice) -> str:
+        """Read-only startup reconciliation, never overwrite a changed state."""
+        if not self._recovery_enabled:
+            raise RuntimeError("Recovery journal unavailable")
+        return await self.controller.reconcile(device_id, adapter)
 
     async def async_prepare_device(
         self, entry_id: str, device_id: str, session_id: str, adapter: RecoveryDevice
@@ -180,3 +206,12 @@ async def async_music_entry_unload(hass: HomeAssistant, entry_id: str) -> None:
     lifecycle = hass.data.get(MUSIC_DATA)
     if lifecycle is not None:
         await lifecycle.remove(entry_id)
+
+
+async def async_music_startup(hass: HomeAssistant) -> None:
+    """Initialize domain-wide recovery before platforms are exposed."""
+    lifecycle = hass.data.get(MUSIC_DATA)
+    if lifecycle is None:
+        lifecycle = MusicLifecycle(hass, _unavailable_worker)
+        hass.data[MUSIC_DATA] = lifecycle
+    await lifecycle.async_startup_recovery()

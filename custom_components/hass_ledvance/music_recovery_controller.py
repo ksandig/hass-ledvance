@@ -109,6 +109,28 @@ class RecoveryController:
                 self._ownership.release(record.lease)
             return result
 
+    async def reconcile(self, device_id: str, adapter: RecoveryDevice) -> str:
+        """Clear an already restored snapshot; otherwise require explicit action."""
+        async with self._lock_for(device_id):
+            record = next((r for r in self._journal.pending()
+                           if r.lease.device_id == device_id), None)
+            if record is None:
+                return "clear"
+            if self._ownership.permits_output(record.lease):
+                return "active"
+            if record.disposition == "superseded":
+                return "superseded"
+            try:
+                observed = await adapter.read_dps()
+                actual = Snapshot.from_dps(observed)
+            except Exception:
+                return "unverified"
+            if actual != record.snapshot:
+                return "conflict"
+            await self._journal.resolve(record, verified=True)
+            self._ownership.release(record.lease)
+            return "already_restored"
+
     async def restore(
         self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
     ) -> None:

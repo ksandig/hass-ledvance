@@ -12,7 +12,7 @@ from .api import TuyaAPI
 from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
-from .music_lifecycle import async_music_entry_setup, async_music_entry_unload
+from .music_lifecycle import async_music_entry_setup, async_music_entry_unload, async_music_startup
 from .scene_services import async_register_scene_services, async_unregister_scene_services
 from .scene_websocket import async_register_scene_websocket
 
@@ -66,6 +66,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.runtime_data = coordinator
+    await async_music_startup(hass)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_register_scene_services(hass)
     async_music_entry_setup(hass, entry.entry_id)

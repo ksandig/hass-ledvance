@@ -131,3 +131,35 @@ async def test_entry_unload_recovers_or_retains_pending(hass, tmp_path, monkeypa
             assert lifecycle.ownership.count == 0
     finally:
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+async def test_startup_corrupt_journal_keeps_normal_commands_available(hass, tmp_path, monkeypatch):
+    from custom_components.hass_ledvance.music_storage import HARecoveryBackend
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    backend = HARecoveryBackend(hass)
+    await backend.async_save({"schema": 999, "records": []})
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    lifecycle = MusicLifecycle(hass, worker)
+    try:
+        lifecycle.add("entry")
+        await lifecycle.async_startup_recovery()
+        with pytest.raises(RuntimeError):
+            lifecycle.ownership.acquire("device", "entry", "session")
+        calls = []
+
+        async def command(values):
+            calls.append(values)
+            return "lan"
+
+        assert await lifecycle.async_override_command(
+            "device", lambda: {"20": False}, command
+        ) == "lan"
+        assert calls == [{"20": False}]
+        assert await backend.async_load() == {"schema": 999, "records": []}
+    finally:
+        await lifecycle.close()
