@@ -5,6 +5,7 @@ not entity IDs, addresses or user-provided aliases. No hardware I/O.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from uuid import uuid4
 
@@ -31,6 +32,13 @@ class DeviceOwnership:
     def __init__(self) -> None:
         self._devices: dict[str, _Reservation] = {}
         self._sealed = False
+        self._guard: Callable[[str], bool] | None = None
+
+    def set_acquisition_guard(self, guard: Callable[[str], bool]) -> None:
+        """Install the persistent recovery gate before first acquisition."""
+        if self._guard is not None or self._devices:
+            raise RuntimeError("Ownership guard already configured or in use")
+        self._guard = guard
 
     def acquire(self, device_id: str, entry_id: str, session_id: str) -> DeviceLease:
         if self._sealed:
@@ -47,6 +55,8 @@ class DeviceOwnership:
             ):
                 return current.lease
             raise RuntimeError("Device already reserved")
+        if self._guard is not None and not self._guard(device_id):
+            raise RuntimeError("Device recovery unavailable or pending")
         lease = DeviceLease(device_id, entry_id, session_id, uuid4().hex)
         self._devices[device_id] = _Reservation(lease)
         return lease

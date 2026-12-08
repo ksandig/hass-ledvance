@@ -127,6 +127,10 @@ class RecoveryJournal:
         if cancelled:
             raise asyncio.CancelledError
 
+    def can_acquire(self, device_id: str) -> bool:
+        """No new ownership before successful load or while recovery is pending."""
+        return self._loaded and self._healthy and device_id not in self._records
+
     def pending(self) -> tuple[RecoveryRecord, ...]:
         self._require_ready()
         return tuple(self._records.values())

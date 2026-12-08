@@ -9,6 +9,8 @@ from homeassistant.core import Event, HomeAssistant, callback
 
 from .const import DOMAIN
 from .music_ownership import DeviceOwnership
+from .music_recovery import RecoveryJournal
+from .music_storage import HARecoveryBackend
 from .music_runtime import MusicRuntime, Worker
 
 # Separate storage: existing DOMAIN mapping contains only coordinators.
@@ -26,12 +28,18 @@ class MusicLifecycle:
     def __init__(self, hass: HomeAssistant, worker: Worker) -> None:
         self._worker = worker
         self.ownership = DeviceOwnership()
+        self.recovery = RecoveryJournal(HARecoveryBackend(hass), self.ownership)
+        self.ownership.set_acquisition_guard(self.recovery.can_acquire)
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
         self._stopped = False
         self._unsubscribe: Callable[[], None] | None = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, self._async_stop
         )
+
+    async def async_load_recovery(self) -> None:
+        """Explicitly load recovery before enabling physical device acquisition."""
+        await self.recovery.async_load()
 
     @callback
     def add(self, entry_id: str) -> MusicRuntime:
