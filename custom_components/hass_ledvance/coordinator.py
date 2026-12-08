@@ -200,8 +200,10 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self._last_lan_scan: float = 0.0
         self._lan_monitor_task: asyncio.Task | None = None
         self._cloud_unavailable = False
-        self._poll_locks: dict[str, threading.Lock] = {}
-        self._poll_locks_guard = threading.Lock()
+        # Domain-wide fixed stripes survive entry reload and bound lock memory.
+        self._poll_locks = hass.data.setdefault(
+            f"{DOMAIN}_lan_io_locks", tuple(threading.Lock() for _ in range(256))
+        )
         self._command_locks: dict[str, asyncio.Lock] = {}
         self._command_revision: dict[str, int] = {}
         self._commands_pending: set[str] = set()
@@ -637,8 +639,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
 
     def _device_io_lock(self, device_id: str) -> threading.Lock:
         """Shared worker-thread lock for all LAN reads and writes."""
-        with self._poll_locks_guard:
-            return self._poll_locks.setdefault(device_id, threading.Lock())
+        return self._poll_locks[hash(device_id) % len(self._poll_locks)]
 
     def music_lan_adapter(self, device_id: str):
         """Resolve a supported local light using the existing LAN I/O lock.

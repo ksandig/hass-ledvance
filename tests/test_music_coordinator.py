@@ -62,3 +62,98 @@ def test_music_adapter_rejects_unsupported_devices(hass, case):
         with pytest.raises(HomeAssistantError):
             coordinator.music_lan_adapter("dev")
         factory.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_cross_entry_and_reload_share_lan_lock(hass):
+    first = coordinator_with_device(hass, MODE_LAN_ONLY)
+    second = LedvanceTuyaCoordinator(hass, Mock(rate_limit_events=0), "other", mode=MODE_HYBRID)
+    try:
+        assert first._device_io_lock("dev") is second._device_io_lock("dev")
+        await first.async_shutdown()
+        replacement = coordinator_with_device(hass, MODE_LAN_ONLY)
+        try:
+            assert replacement._device_io_lock("dev") is second._device_io_lock("dev")
+        finally:
+            await replacement.async_shutdown()
+    finally:
+        await second.async_shutdown()
+
+
+@pytest.mark.asyncio
+async def test_coordinator_adapter_managed_activation_and_override(hass, tmp_path, monkeypatch):
+    import asyncio
+    from time import monotonic
+    from unittest.mock import AsyncMock
+
+    from custom_components.hass_ledvance.music_effect_engine import Settings
+    from custom_components.hass_ledvance.music_lifecycle import MUSIC_DATA, MusicLifecycle
+    from custom_components.hass_ledvance.music_sessions import AudioFeature, SourceKey
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    coordinator = coordinator_with_device(hass, MODE_LAN_ONLY)
+    original = {"20": False, "21": "white", "22": 298, "23": 154,
+                "24": "008002F8008D", "25": "00010203"}
+    state = original.copy()
+    frames = []
+
+    class Client:
+        def add_dps_to_request(self, ids):
+            pass
+
+        def status(self):
+            return {"dps": state.copy()}
+
+        def set_multiple_values(self, values, *, nowait):
+            if nowait:
+                frames.append(values["27"])
+                return None
+            state.update(values)
+            return {"dps": state.copy()}
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    lifecycle = MusicLifecycle(hass, worker)
+    hass.data[MUSIC_DATA] = lifecycle
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        with patch("custom_components.hass_ledvance.music_lan.tiny_tuya_factory",
+                   return_value=Client):
+            adapter = coordinator.music_lan_adapter("dev")
+        lease, producer = await lifecycle.async_start_device(
+            "entry", "dev", "session", adapter, SourceKey("owner", "radio", "direct"), Settings()
+        )
+        assert state["21"] == "music"
+        assert runtime.publish(producer, AudioFeature(
+            0, .05, .1, .2, .03, (.001,) * 6, monotonic()
+        ))
+
+        async def wait_frame():
+            while not frames:
+                await asyncio.sleep(.01)
+
+        await asyncio.wait_for(wait_frame(), 2)
+
+        async def command(hass_arg, api, device, values, lock, **kwargs):
+            assert lock is adapter._io_lock
+            assert lifecycle.recovery.pending()[0].disposition == "superseded"
+            state.update(values)
+            return "lan"
+
+        with patch("custom_components.hass_ledvance.local_control.async_send_command",
+                   AsyncMock(side_effect=command)):
+            await coordinator.async_execute_command("dev", {"20": False, "21": "white"})
+        assert state["20"] is False
+        assert state["21"] == "white"
+        assert not lifecycle.recovery.permits_output(lease)
+        assert lifecycle.recovery.pending() == ()
+        assert runtime.counts == (0, 0, 0)
+        count = len(frames)
+        await asyncio.sleep(.1)
+        assert len(frames) == count
+    finally:
+        await lifecycle.close()
+        hass.data.pop(MUSIC_DATA, None)
+        await coordinator.async_shutdown()
