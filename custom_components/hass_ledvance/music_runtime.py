@@ -20,7 +20,11 @@ Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitabl
 class MusicRuntime:
     """Serialize subscription changes and await retirement before replacement."""
 
-    def __init__(self, worker: Worker) -> None:
+    def __init__(self, worker: Worker, *, max_sources: int = 8, max_lights: int = 32) -> None:
+        if max_sources < 1 or max_lights < 1:
+            raise ValueError("Invalid runtime limits")
+        self._max_sources = max_sources
+        self._max_lights = max_lights
         self._worker = worker
         self._registry = MusicSessions()
         self._lock = asyncio.Lock()
@@ -65,6 +69,10 @@ class MusicRuntime:
             if self._closed:
                 raise RuntimeError("Music runtime is closed")
             await self._collect()
+            proposed = {key: value.source for key, value in self._subscriptions.items()}
+            proposed[light] = source
+            if len(proposed) > self._max_lights or len(set(proposed.values())) > self._max_sources:
+                raise RuntimeError("Music runtime capacity exceeded")
             producer = self._registry.attach(light, source)
             self._subscriptions[light] = producer
             await self._collect()
