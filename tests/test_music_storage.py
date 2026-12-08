@@ -9,6 +9,12 @@ from custom_components.hass_ledvance.music_recovery import RecoveryJournal, Snap
 from custom_components.hass_ledvance.music_storage import HARecoveryBackend
 
 
+@pytest.fixture(autouse=True)
+def isolated_recovery_config(hass, tmp_path, monkeypatch):
+    """Keep actual disk writes local to each test, including corruption tests."""
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+
+
 async def worker(*args):
     raise AssertionError("Unexpected decoder")
 
@@ -16,6 +22,7 @@ async def worker(*args):
 @pytest.mark.asyncio
 async def test_filesystem_restart_and_pending_gate(hass):
     backend = HARecoveryBackend(hass)
+    assert await backend.async_load() is None
     ownership = DeviceOwnership()
     journal = RecoveryJournal(backend, ownership)
     ownership.set_acquisition_guard(journal.can_acquire)
@@ -61,6 +68,7 @@ async def test_corrupt_file_never_treated_as_empty(hass):
 
 @pytest.mark.asyncio
 async def test_lifecycle_guard_initially_closed(hass):
+    assert await HARecoveryBackend(hass).async_load() is None
     lifecycle = MusicLifecycle(hass, worker)
     try:
         lifecycle.add("entry")
