@@ -147,6 +147,10 @@ class MusicRuntime:
         frame = effect.tick(producer, now, commit=False)
         return (effect, producer, frame) if frame is not None else None
 
+    def candidate_is_current(self, light: str, candidate) -> bool:
+        effect, producer, _ = candidate
+        return self._effects.get(light) is effect and self._subscriptions.get(light) == producer
+
     def commit_attempt(self, light: str, candidate, now: float) -> None:
         """Advance the output anchor only for the same effect and producer."""
         effect, producer, frame = candidate

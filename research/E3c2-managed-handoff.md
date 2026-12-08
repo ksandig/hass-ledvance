@@ -1,0 +1,5 @@
+# E3c.2b qualification: managed source handoff
+
+All six workflows at 99637054 passed. The trusted internal managed switch method serializes source replacement with the same controller boundary used for physical output, including the executor wait and actual in-flight send. The old operation may finish before switch completion; no claim is made of retracting a sent frame. The device lease, recovery snapshot and output task are preserved. Candidate checks now include effect identity and producer generation as well as current feature identity. One managed lifecycle regression covers a blocked frame, source switch, generation fencing, unchanged snapshot and task, and verified stop. CI pending.
+
+This boundary applies to callers using async_switch_source; raw runtime.attach and renew_direct still require disciplined routing before public API exposure. Shared direct reconnect across multiple devices, source authorization, cancellation semantics for switch (completed switch despite caller cancellation), external device changes, stale LAN metadata, global limits and live worker/reference qualification remain open. No live hardware, no main modifications.

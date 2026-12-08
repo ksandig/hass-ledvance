@@ -124,6 +124,32 @@ class MusicLifecycle:
             raise asyncio.CancelledError
         return result
 
+    async def async_switch_source(self, lease: DeviceLease, source: SourceKey) -> Producer:
+        """Switch an active managed device after draining its current I/O boundary.
+
+        No device writes, new snapshot, or replacement output task.
+        Callers must use this method rather than raw runtime.attach for a
+        managed physical device.
+        """
+        async def transaction():
+            async with self._device_session_lock:
+                runtime = self.get(lease.entry_id)
+                if runtime is None or lease not in self._outputs or not self.recovery.permits_output(lease):
+                    raise RuntimeError("Physical music session unavailable")
+                producer = None
+
+                async def switch():
+                    nonlocal producer
+                    producer = await runtime.attach(lease.device_id, source)
+
+                await self.controller.execute(lease, switch)
+                return producer
+
+        result, cancelled = await _finish_transaction(transaction())
+        if cancelled:
+            raise asyncio.CancelledError
+        return result
+
     async def _start_device(
         self, entry_id: str, device_id: str, session_id: str,
         adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,

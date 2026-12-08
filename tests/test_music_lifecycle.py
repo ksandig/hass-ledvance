@@ -320,3 +320,81 @@ async def test_cancelled_device_transaction_drains(hass, tmp_path, monkeypatch, 
         if task is not None:
             await asyncio.gather(task, return_exceptions=True)
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+async def test_managed_source_switch_drains_inflight_frame(hass, tmp_path, monkeypatch):
+    from time import monotonic
+    from custom_components.hass_ledvance.music_effect_engine import Settings
+    from custom_components.hass_ledvance.music_sessions import AudioFeature
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    class Device:
+        def __init__(self):
+            self.original = {"20": False, "21": "white", "22": 298, "23": 154,
+                             "24": "008002F8008D", "25": "00010203"}
+            self.state = self.original.copy()
+            self.writes = []
+            self.frames = []
+
+        async def read_dps(self):
+            return self.state.copy()
+
+        async def write_dps(self, values):
+            self.writes.append(values.copy())
+            self.state.update(values)
+
+        async def send_frame(self, frame, *, expires_at):
+            started.set()
+            await release.wait()
+            self.frames.append(frame)
+            return True
+
+    lifecycle = MusicLifecycle(hass, worker)
+    device = Device()
+    switch = None
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        lease, producer = await lifecycle.async_start_device(
+            "entry", "device", "session", device, SourceKey("owner", "one", "direct"), Settings()
+        )
+        record = lifecycle.recovery.pending()[0]
+        task = lifecycle._outputs[lease]
+        assert runtime.publish(producer, AudioFeature(
+            0, .05, .1, .2, .03, (.001,) * 6, monotonic()
+        ))
+        await asyncio.wait_for(started.wait(), 2)
+        switch = asyncio.create_task(lifecycle.async_switch_source(
+            lease, SourceKey("owner", "two", "direct")
+        ))
+        await asyncio.sleep(.02)
+        assert not switch.done()
+        release.set()
+        replacement = await asyncio.wait_for(switch, 2)
+        assert replacement != producer
+        assert lifecycle.recovery.pending() == (record,)
+        assert lifecycle._outputs[lease] is task
+        assert device.writes == [{"21": "music", "20": True}]
+        assert not runtime.publish(producer, AudioFeature(
+            1, .1, .1, .2, .03, (.001,) * 6, monotonic()
+        ))
+        assert runtime.latest("device") is None
+        assert runtime.publish(replacement, AudioFeature(
+            0, .05, .1, .2, .03, (.001,) * 6, monotonic()
+        ))
+        await lifecycle.async_stop_device(lease)
+        assert device.state == device.original
+        assert lifecycle.recovery.pending() == ()
+        with pytest.raises(RuntimeError):
+            await lifecycle.async_switch_source(lease, SourceKey("owner", "three", "direct"))
+    finally:
+        release.set()
+        if switch is not None:
+            await asyncio.gather(switch, return_exceptions=True)
+        await lifecycle.close()
