@@ -17,6 +17,7 @@ from .music_recovery import RecoveryJournal
 from .music_recovery_controller import RecoveryController, RecoveryDevice
 from .music_storage import HARecoveryBackend
 from .music_runtime import MusicRuntime, Worker
+from .music_quota import MusicQuota
 
 # Separate storage: existing DOMAIN mapping contains only coordinators.
 MUSIC_DATA = f"{DOMAIN}_music"
@@ -46,6 +47,7 @@ class MusicLifecycle:
 
     def __init__(self, hass: HomeAssistant, worker: Worker) -> None:
         self._worker = worker
+        self.quota = MusicQuota()
         self.ownership = DeviceOwnership()
         self.recovery = RecoveryJournal(HARecoveryBackend(hass), self.ownership)
         self.ownership.set_acquisition_guard(self.recovery.can_acquire)
@@ -307,7 +309,7 @@ class MusicLifecycle:
             raise RuntimeError("Music lifecycle is stopping")
         runtime = self._entries.get(entry_id)
         if runtime is None:
-            runtime = MusicRuntime(self._worker)
+            runtime = MusicRuntime(self._worker, quota=self.quota)
             self._entries[entry_id] = runtime
         return runtime
 

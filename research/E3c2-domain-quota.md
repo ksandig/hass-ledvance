@@ -1,0 +1,5 @@
+# E3c.2b qualification: domain music quotas
+
+All six workflows at eded0317 passed. MusicLifecycle shares one MusicQuota across runtimes: eight source instances, 32 subscriptions and four hybrid worker slots by default. Sources are counted per runtime, not deduplicated across entries. Admission checks proposed subscription totals before registry mutation; worker tokens remain allocated until task completion (including cancellation cleanup). Detach/close release subscription reservations after cleanup. Three tests cover cross-runtime admission, shared sources and worker retirement. CI pending.
+
+Limits are provisional and not measured hardware capacity. If an attach is cancelled or worker admission fails after registry mutation, a subscription may remain reserved until detach/close; conservative capacity retention is intentional but transactional rollback still needs qualification. No guarantee for arbitrary workers that leak subprocesses beyond task completion. No live hardware, public API or main change.

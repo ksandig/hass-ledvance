@@ -13,6 +13,7 @@ from .music_effect_engine import Settings
 from .music_effect_session import EffectSession
 from .music_codec import MusicFrame
 from .music_scheduler import OutputScheduler
+from .music_quota import MusicQuota
 from .music_sessions import AudioFeature, MusicSessions, Producer, SourceKey
 
 Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitable[None]]
@@ -21,12 +22,14 @@ Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitabl
 class MusicRuntime:
     """Serialize subscription changes and await retirement before replacement."""
 
-    def __init__(self, worker: Worker, *, max_sources: int = 8, max_lights: int = 32) -> None:
+    def __init__(self, worker: Worker, *, max_sources: int = 8, max_lights: int = 32, quota: MusicQuota | None = None) -> None:
         if max_sources < 1 or max_lights < 1:
             raise ValueError("Invalid runtime limits")
         self._max_sources = max_sources
         self._max_lights = max_lights
         self._worker = worker
+        self._quota = quota
+        self._quota_owner = object()
         self._registry = MusicSessions()
         self._lock = asyncio.Lock()
         self._subscriptions: dict[str, Producer] = {}
@@ -75,6 +78,13 @@ class MusicRuntime:
             proposed[light] = source
             if len(proposed) > self._max_lights or len(set(proposed.values())) > self._max_sources:
                 raise RuntimeError("Music runtime capacity exceeded")
+            if not light or not source.owner or not source.identity or source.mode not in ("direct", "hybrid"):
+                raise ValueError("Invalid source identity")
+            current = self._subscriptions.get(light)
+            if current is not None and current.source.owner != source.owner:
+                raise PermissionError("Subscription belongs to another owner")
+            if self._quota is not None:
+                self._quota.reserve(self._quota_owner, proposed)
             producer = self._registry.attach(light, source)
             self._subscriptions[light] = producer
             await self._collect()
@@ -88,7 +98,12 @@ class MusicRuntime:
                             self._subscriptions[key] = replacement
                     producer = replacement
             if source.mode == "hybrid" and producer not in self._tasks:
+                token = object()
+                if self._quota is not None:
+                    self._quota.start_worker(token)
                 task = asyncio.create_task(self._run(producer))
+                if self._quota is not None:
+                    task.add_done_callback(lambda _, token=token: self._quota.finish_worker(token))
                 task.add_done_callback(self._observe)
                 self._tasks[producer] = task
             return producer
@@ -99,6 +114,11 @@ class MusicRuntime:
             self._registry.detach(light)
             self._subscriptions.pop(light, None)
             await self._collect()
+            self._sync_quota()
+
+    def _sync_quota(self) -> None:
+        if self._quota is not None:
+            self._quota.reserve(self._quota_owner, {k: v.source for k, v in self._subscriptions.items()})
 
     def publish(self, producer: Producer, feature: AudioFeature) -> bool:
         if producer.source.mode != "direct":
@@ -200,3 +220,4 @@ class MusicRuntime:
             self._subscriptions.clear()
             self._effects.clear()
             await self._collect()
+            self._sync_quota()
