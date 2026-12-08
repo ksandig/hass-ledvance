@@ -1,0 +1,5 @@
+# E3c.2b.4a command arbitration checkpoint
+
+All six workflows at 022dc20b passed. Controller override serializes normal HA commands with music and restore, persists superseded before replacement, retains marker on ambiguous failure, clears only after successful operation return, and supports persisted records after restart without an in-memory lease. Coordinator async_execute_command routes via lifecycle when present; until explicit recovery initialization, existing command path is unchanged. Four simulated controller tests added. CI pending.
+
+This is the initial arbitration increment, not a fully activated physical session. Recovery initialization remains explicit; normal command bypass before initialization means startup pending records are not yet reconciled. A normal command may return on empty DPS or cloud acceptance, not physical verification; follow-up must distinguish no-op and verified/uncertain results before clearing markers. Music runtime detach, entry unload cleanup, cancellation hardening, external changes, poll revisions, and actual adapter/scheduler integration are still required. No hardware I/O and no main changes.

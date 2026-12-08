@@ -644,6 +644,23 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         self, device_id: str, command: dict | Callable[[], dict],
         *, scene_id: Callable[[], str | None] | None = None
     ) -> None:
+        """Coordinate explicit commands with the domain-wide music controller."""
+        from .music_lifecycle import MUSIC_DATA
+
+        lifecycle = self.hass.data.get(MUSIC_DATA)
+
+        async def operation():
+            await self._async_execute_command(device_id, command, scene_id=scene_id)
+
+        if lifecycle is None:
+            await operation()
+        else:
+            await lifecycle.async_override(device_id, operation)
+
+    async def _async_execute_command(
+        self, device_id: str, command: dict | Callable[[], dict],
+        *, scene_id: Callable[[], str | None] | None = None
+    ) -> None:
         """Serialize commands and reject stale poll results."""
         from .local_control import async_send_command
 

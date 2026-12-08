@@ -69,6 +69,24 @@ class RecoveryController:
                 self._ownership.begin_retire(lease)
                 raise
 
+    async def override(self, device_id: str, operation: Callable[[], Awaitable[None]]) -> None:
+        """Serialize explicit user intent against music and restore.
+
+        Persist the superseded marker before sending the replacement.
+        On failure retain the marker and reservation for reconciliation.
+        """
+        async with self._lock_for(device_id):
+            record = next((r for r in self._journal.pending()
+                           if r.lease.device_id == device_id), None)
+            if record is None:
+                await operation()
+                return
+            await self._journal.supersede(record.lease)
+            await operation()
+            current = self._record(device_id)
+            await self._journal.resolve(current, verified=True)
+            self._ownership.release(record.lease)
+
     async def restore(
         self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
     ) -> None:

@@ -10,6 +10,7 @@ from homeassistant.core import Event, HomeAssistant, callback
 from .const import DOMAIN
 from .music_ownership import DeviceOwnership
 from .music_recovery import RecoveryJournal
+from .music_recovery_controller import RecoveryController
 from .music_storage import HARecoveryBackend
 from .music_runtime import MusicRuntime, Worker
 
@@ -30,6 +31,8 @@ class MusicLifecycle:
         self.ownership = DeviceOwnership()
         self.recovery = RecoveryJournal(HARecoveryBackend(hass), self.ownership)
         self.ownership.set_acquisition_guard(self.recovery.can_acquire)
+        self.controller = RecoveryController(self.ownership, self.recovery)
+        self._recovery_enabled = False
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
         self._stopped = False
@@ -40,6 +43,13 @@ class MusicLifecycle:
     async def async_load_recovery(self) -> None:
         """Explicitly load recovery before enabling physical device acquisition."""
         await self.recovery.async_load()
+        self._recovery_enabled = True
+
+    async def async_override(self, device_id: str, operation) -> None:
+        if not self._recovery_enabled:
+            await operation()
+            return
+        await self.controller.override(device_id, operation)
 
     @callback
     def add(self, entry_id: str) -> MusicRuntime:

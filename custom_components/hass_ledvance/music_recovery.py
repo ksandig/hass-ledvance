@@ -162,8 +162,8 @@ class RecoveryJournal:
                 raise RuntimeError("Unknown recovery lease")
             if record.disposition == "superseded":
                 return
-            if not self._ownership.begin_retire(lease):
-                raise RuntimeError("Inactive recovery lease")
+            # After restart a persisted record may have no in-memory lease.
+            self._ownership.begin_retire(lease)
             await self._save({
                 **self._records, lease.device_id: RecoveryRecord(lease, record.snapshot, "superseded")
             })

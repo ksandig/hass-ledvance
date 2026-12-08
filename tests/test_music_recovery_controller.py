@@ -145,3 +145,83 @@ async def test_incomplete_snapshot_releases_unused_reservation():
     assert owner.count == 0
     assert journal.pending() == ()
     assert device.writes == []
+
+
+@pytest.mark.asyncio
+async def test_override_supersedes_before_command_and_releases():
+    owner, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+
+    async def command():
+        assert journal.pending()[0].disposition == "superseded"
+        assert not journal.permits_output(lease)
+        await device.write_dps({"20": True, "21": "colour"})
+
+    await controller.override("device", command)
+    assert device.state["21"] == "colour"
+    assert journal.pending() == ()
+    assert owner.count == 0
+    with pytest.raises(RuntimeError):
+        await controller.restore("device", device, expected_lease=lease)
+
+
+@pytest.mark.asyncio
+async def test_failed_override_retains_superseded_record():
+    owner, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+
+    async def command():
+        raise OSError("uncertain command outcome")
+
+    with pytest.raises(OSError):
+        await controller.override("device", command)
+    assert journal.pending()[0].disposition == "superseded"
+    assert not journal.permits_output(lease)
+    with pytest.raises(RuntimeError):
+        await controller.restore("device", device, expected_lease=lease)
+    await controller.override("device", lambda: device.write_dps({"20": False}))
+    assert journal.pending() == ()
+    assert owner.count == 0
+
+
+@pytest.mark.asyncio
+async def test_override_after_restart_does_not_restore_old_state():
+    _, backend, _, controller, device = await setup()
+    await controller.prepare("device", "entry", "session", device)
+    owner = DeviceOwnership()
+    journal = RecoveryJournal(backend, owner)
+    owner.set_acquisition_guard(journal.can_acquire)
+    await journal.async_load()
+    restarted = RecoveryController(owner, journal)
+    await restarted.override("device", lambda: device.write_dps({"21": "scene"}))
+    assert device.state["21"] == "scene"
+    assert journal.pending() == ()
+
+
+@pytest.mark.asyncio
+async def test_override_waits_for_inflight_music():
+    _, _, journal, controller, device = await setup()
+    lease = await controller.prepare("device", "entry", "session", device)
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def music():
+        started.set()
+        await release.wait()
+        await device.write_dps({"21": "music"})
+
+    running = asyncio.create_task(controller.execute(lease, music))
+    override = None
+    try:
+        await asyncio.wait_for(started.wait(), 2)
+        override = asyncio.create_task(controller.override(
+            "device", lambda: device.write_dps({"21": "colour"})
+        ))
+        await asyncio.sleep(0)
+        assert not override.done()
+        release.set()
+        await asyncio.gather(running, override)
+        assert device.state["21"] == "colour"
+        assert journal.pending() == ()
+    finally:
+        release.set()
+        await asyncio.gather(running, *([override] if override else []), return_exceptions=True)
