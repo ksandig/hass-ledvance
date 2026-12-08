@@ -30,6 +30,13 @@ jobs:
           python -m pip check
           python -m pip freeze
 
+      - name: Require audio analysis test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          ffmpeg -version
+          python -c "import numpy; print(numpy.__version__)"
+
       - name: Run tests
         run: |
           pytest tests/ \
