@@ -138,6 +138,23 @@ class MusicRuntime:
             return None
         return effect.tick(producer, now)
 
+    def output_candidate(self, light: str, now: float):
+        """Return a candidate and its effect identity without committing it."""
+        effect = self._effects.get(light)
+        producer = self._subscriptions.get(light)
+        if effect is None or producer is None or self.latest(light) is None:
+            return None
+        frame = effect.tick(producer, now, commit=False)
+        return (effect, producer, frame) if frame is not None else None
+
+    def commit_attempt(self, light: str, candidate, now: float) -> None:
+        """Advance the output anchor only for the same effect and producer."""
+        effect, producer, frame = candidate
+        if self._effects.get(light) is effect and self._subscriptions.get(light) == producer:
+            effect.policy.commit(frame)
+            effect.policy.credit = 0.0
+            effect.policy.t = now
+
     def tick_all(self) -> dict[str, MusicFrame]:
         """Poll virtual outputs with the runtime's monotonic clock."""
         now = monotonic()

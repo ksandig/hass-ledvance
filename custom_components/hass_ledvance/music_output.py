@@ -56,8 +56,9 @@ class DeviceOutput:
                     self.watchdog.observe(feature.received, now)
                 health = self.watchdog.check(now)
                 if health == Health.LIVE and feature is not None:
-                    frame = self.runtime.tick_effect(self.lease.device_id, now)
-                    if frame is not None:
+                    candidate = self.runtime.output_candidate(self.lease.device_id, now)
+                    if candidate is not None:
+                        frame = candidate[2]
                         async def send():
                             # Reject a source change or stale feature while waiting for the fence.
                             if self.runtime.latest(self.lease.device_id) is not feature:
@@ -68,6 +69,7 @@ class DeviceOutput:
                             ):
                                 self.attempted += 1
                                 self.last_attempted = frame
+                                self.runtime.commit_attempt(self.lease.device_id, candidate, self.clock())
                             else:
                                 self.expired += 1
 

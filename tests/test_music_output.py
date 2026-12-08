@@ -92,3 +92,50 @@ async def test_integrated_output_and_terminal_stop(failure):
         assert stopped == [lease]
     finally:
         await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_expired_candidate_does_not_suppress_next_attempt():
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    runtime = MusicRuntime(worker)
+    try:
+        producer = await runtime.attach("device", SourceKey("owner", "station", "direct"))
+        runtime.configure_effect("device", Settings())
+        now = monotonic()
+        assert runtime.publish(producer, AudioFeature(
+            0, .05, .1, .2, .03, (.001,) * 6, now
+        ))
+        first = runtime.output_candidate("device", now)
+        assert first is not None
+        assert first[0].policy.last is None
+        second = runtime.output_candidate("device", now + .3)
+        assert second is not None
+        assert second[2] == first[2]
+        runtime.commit_attempt("device", second, now + .3)
+        assert second[0].policy.last == second[2]
+    finally:
+        await runtime.close()
+
+
+@pytest.mark.asyncio
+async def test_old_candidate_cannot_commit_after_source_change():
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    runtime = MusicRuntime(worker)
+    try:
+        producer = await runtime.attach("device", SourceKey("owner", "one", "direct"))
+        runtime.configure_effect("device", Settings())
+        now = monotonic()
+        assert runtime.publish(producer, AudioFeature(
+            0, .05, .1, .2, .03, (.001,) * 6, now
+        ))
+        candidate = runtime.output_candidate("device", now)
+        assert candidate is not None
+        await runtime.attach("device", SourceKey("owner", "two", "direct"))
+        runtime.commit_attempt("device", candidate, now)
+        assert candidate[0].policy.last is None
+    finally:
+        await runtime.close()

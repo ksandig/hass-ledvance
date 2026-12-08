@@ -71,7 +71,7 @@ class EffectSession:
         self.frame = self.hue.update(self.engine.step(data, feature.audio_time), feature.audio_time)
         return True
 
-    def tick(self, producer: Producer, now: float) -> MusicFrame | None:
+    def tick(self, producer: Producer, now: float, *, commit: bool = True) -> MusicFrame | None:
         if not math.isfinite(now):
             raise ValueError("Invalid tick time")
         if (
@@ -84,8 +84,13 @@ class EffectSession:
         if self.last_tick is not None and now - self.last_tick < self.settings.interval_ms / 1000 - 1e-9:
             return None
         self.last_tick = now
+        credit, timestamp = self.policy.credit, self.policy.t
         candidate = self.policy.choose(self.frame, now)
         if self.settings.suppress and candidate == self.policy.last:
             return None
-        self.policy.commit(candidate)
+        if commit:
+            self.policy.commit(candidate)
+        else:
+            # Keep the last attempted frame and its smoothing budget until delivery.
+            self.policy.credit, self.policy.t = credit, timestamp
         return candidate
