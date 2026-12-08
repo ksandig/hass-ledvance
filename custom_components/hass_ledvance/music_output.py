@@ -86,7 +86,11 @@ class DeviceOutput:
         try:
             while await self.step() != Health.STOP:
                 await asyncio.sleep(.05)
-        finally:
+        except asyncio.CancelledError:
+            # Session manager fences and restores after draining this task.
+            raise
+        except BaseException:
             if not self._stopped:
                 self._stopped = True
                 await self.stop(self.lease)
+            raise

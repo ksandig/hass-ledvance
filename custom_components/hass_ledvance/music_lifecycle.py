@@ -9,6 +9,9 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
 from .const import DOMAIN
+from .music_output import DeviceOutput, FrameAdapter
+from .music_effect_engine import Settings
+from .music_sessions import SourceKey, Producer
 from .music_ownership import DeviceLease, DeviceOwnership
 from .music_recovery import RecoveryJournal
 from .music_recovery_controller import RecoveryController, RecoveryDevice
@@ -38,6 +41,7 @@ class MusicLifecycle:
         self._startup_checked = False
         self._startup_lock = asyncio.Lock()
         self._adapters: dict[DeviceLease, RecoveryDevice] = {}
+        self._outputs: dict[DeviceLease, asyncio.Task[None]] = {}
         self._device_session_lock = asyncio.Lock()
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
@@ -93,6 +97,62 @@ class MusicLifecycle:
                 raise RuntimeError("Music lifecycle stopping during preparation")
             return lease
 
+    async def async_start_device(
+        self, entry_id: str, device_id: str, session_id: str,
+        adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,
+    ) -> tuple[DeviceLease, Producer]:
+        """Trusted internal activation; adapter must implement both protocols."""
+        async with self._device_session_lock:
+            runtime = self.get(entry_id)
+            if runtime is None or not self._recovery_enabled:
+                raise RuntimeError("Physical music session unavailable")
+            if any(lease.device_id == device_id for lease in self._adapters):
+                raise RuntimeError("Device session already prepared")
+            lease = await self.controller.prepare(device_id, entry_id, session_id, adapter)
+            self._adapters[lease] = adapter
+            try:
+                producer = await runtime.attach(device_id, source)
+                runtime.configure_effect(device_id, settings)
+
+                async def activate():
+                    await adapter.write_dps({"21": "music", "20": True})
+                    state = await adapter.read_dps()
+                    if state.get("21") != "music" or state.get("20") is not True:
+                        raise RuntimeError("Music mode not confirmed")
+
+                await self.controller.execute(lease, activate)
+                if self.get(entry_id) is not runtime:
+                    raise RuntimeError("Music lifecycle stopping")
+                output = DeviceOutput(runtime, self.controller, lease, adapter, self.async_stop_device)
+                task = asyncio.create_task(output.run())
+                self._outputs[lease] = task
+                task.add_done_callback(lambda done: self._output_done(lease, done))
+                return lease, producer
+            except BaseException:
+                self.ownership.begin_retire(lease)
+                # Retain the adapter and journal if cleanup cannot finish.
+                await runtime.detach(device_id)
+                record = next((r for r in self.recovery.pending() if r.lease == lease), None)
+                if record is not None and record.disposition == "restore":
+                    await self.controller.restore(device_id, adapter, expected_lease=lease)
+                self._adapters.pop(lease, None)
+                raise
+
+    def _output_done(self, lease: DeviceLease, task: asyncio.Task[None]) -> None:
+        if self._outputs.get(lease) is task:
+            self._outputs.pop(lease, None)
+        if not task.cancelled() and task.exception() is not None:
+            _LOGGER.warning("Music output stopped with pending error for device %s", lease.device_id)
+
+    async def _drain_output(self, lease: DeviceLease) -> None:
+        task = self._outputs.get(lease)
+        if task is None or task is asyncio.current_task():
+            return
+        # The task may already be awaiting async_stop_device. Cancel it rather
+        # than wait for a callback that needs the session lock held by caller.
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
     async def async_stop_device(self, lease: DeviceLease) -> None:
         """Fence, detach and attempt restore of one explicitly prepared device."""
         async with self._device_session_lock:
@@ -100,6 +160,7 @@ class MusicLifecycle:
             if adapter is None:
                 return
             self.ownership.begin_retire(lease)
+            await self._drain_output(lease)
             runtime = self._entries.get(lease.entry_id)
             if runtime is not None:
                 await runtime.detach(lease.device_id)
@@ -113,6 +174,9 @@ class MusicLifecycle:
         async with self._device_session_lock:
             for lease in self.ownership.leases_for_entry(entry_id):
                 self.ownership.begin_retire(lease)
+            for lease in tuple(self._outputs):
+                if lease.entry_id == entry_id:
+                    await self._drain_output(lease)
             try:
                 await runtime.close()
             finally:

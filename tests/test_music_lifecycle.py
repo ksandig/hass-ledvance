@@ -202,3 +202,59 @@ async def test_single_device_stop_preserves_other_subscription(hass, tmp_path, m
         assert not lifecycle.recovery.permits_output(a)
     finally:
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("activation_fails", [False, True])
+async def test_managed_physical_session(hass, tmp_path, monkeypatch, activation_fails):
+    from time import monotonic
+    from custom_components.hass_ledvance.music_effect_engine import Settings
+    from custom_components.hass_ledvance.music_sessions import AudioFeature
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    class Device:
+        def __init__(self):
+            self.original = {"20": False, "21": "white", "22": 298, "23": 154,
+                             "24": "008002F8008D", "25": "00010203"}
+            self.state = self.original.copy()
+            self.sent = asyncio.Event()
+
+        async def read_dps(self):
+            return self.state.copy()
+
+        async def write_dps(self, values):
+            if activation_fails and values.get("21") == "music":
+                return
+            self.state.update(values)
+
+        async def send_frame(self, frame, *, expires_at):
+            self.sent.set()
+            return True
+
+    lifecycle = MusicLifecycle(hass, worker)
+    device = Device()
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        args = ("entry", "device", "session", device,
+                SourceKey("owner", "station", "direct"), Settings())
+        if activation_fails:
+            with pytest.raises(RuntimeError, match="not confirmed"):
+                await lifecycle.async_start_device(*args)
+        else:
+            lease, producer = await lifecycle.async_start_device(*args)
+            assert device.state["21"] == "music"
+            assert runtime.publish(producer, AudioFeature(
+                0, .05, .1, .2, .03, (.001,) * 6, monotonic()
+            ))
+            await asyncio.wait_for(device.sent.wait(), 2)
+            await asyncio.wait_for(lifecycle.async_stop_device(lease), 2)
+        assert device.state == device.original
+        assert lifecycle.recovery.pending() == ()
+        assert runtime.counts == (0, 0, 0)
+    finally:
+        await lifecycle.close()
