@@ -25,8 +25,11 @@ class RecoveryController:
     def __init__(self, ownership: DeviceOwnership, journal: RecoveryJournal) -> None:
         self._ownership = ownership
         self._journal = journal
-        # One lock intentionally serializes all operations in this initial controller.
-        self._lock = asyncio.Lock()
+        # Fixed stripes bound memory while allowing unrelated devices to progress.
+        self._locks = tuple(asyncio.Lock() for _ in range(64))
+
+    def _lock_for(self, device_id: str) -> asyncio.Lock:
+        return self._locks[hash(device_id) % len(self._locks)]
 
     def _record(self, device_id: str) -> RecoveryRecord:
         for record in self._journal.pending():
@@ -37,7 +40,7 @@ class RecoveryController:
     async def prepare(
         self, device_id: str, entry_id: str, session_id: str, adapter: RecoveryDevice
     ) -> DeviceLease:
-        async with self._lock:
+        async with self._lock_for(device_id):
             lease = self._ownership.acquire(device_id, entry_id, session_id)
             if self._journal.permits_output(lease):
                 return lease
@@ -57,7 +60,7 @@ class RecoveryController:
         self, lease: DeviceLease, operation: Callable[[], Awaitable[None]]
     ) -> None:
         """Check both fences inside the I/O serialization boundary."""
-        async with self._lock:
+        async with self._lock_for(lease.device_id):
             if not self._journal.permits_output(lease):
                 raise RuntimeError("Music output not permitted")
             try:
@@ -70,7 +73,7 @@ class RecoveryController:
         self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
     ) -> None:
         """Explicit restore only; callers must reconcile external changes first."""
-        async with self._lock:
+        async with self._lock_for(device_id):
             record = self._record(device_id)
             if record.lease != expected_lease or record.disposition != "restore":
                 raise RuntimeError("Recovery record changed or superseded")
