@@ -258,3 +258,65 @@ async def test_managed_physical_session(hass, tmp_path, monkeypatch, activation_
         assert runtime.counts == (0, 0, 0)
     finally:
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("phase", ["activate", "restore"])
+async def test_cancelled_device_transaction_drains(hass, tmp_path, monkeypatch, phase):
+    from custom_components.hass_ledvance.music_effect_engine import Settings
+
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+    started, release = asyncio.Event(), asyncio.Event()
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    class Device:
+        def __init__(self):
+            self.original = {"20": False, "21": "white", "22": 298, "23": 154,
+                             "24": "008002F8008D", "25": "00010203"}
+            self.state = self.original.copy()
+
+        async def read_dps(self):
+            return self.state.copy()
+
+        async def write_dps(self, values):
+            if (phase == "activate" and values.get("21") == "music"
+                    or phase == "restore" and values.get("21") == "white"):
+                started.set()
+                await release.wait()
+            self.state.update(values)
+
+        async def send_frame(self, frame, *, expires_at):
+            return True
+
+    lifecycle = MusicLifecycle(hass, worker)
+    device = Device()
+    task = None
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        args = ("entry", "device", "session", device,
+                SourceKey("owner", "station", "direct"), Settings())
+        if phase == "activate":
+            task = asyncio.create_task(lifecycle.async_start_device(*args))
+        else:
+            lease, _ = await lifecycle.async_start_device(*args)
+            task = asyncio.create_task(lifecycle.async_stop_device(lease))
+        await asyncio.wait_for(started.wait(), 2)
+        task.cancel()
+        await asyncio.sleep(0)
+        task.cancel()
+        await asyncio.sleep(0)
+        assert not task.done()
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await asyncio.wait_for(task, 2)
+        assert device.state == device.original
+        assert lifecycle.recovery.pending() == ()
+        assert runtime.counts == (0, 0, 0)
+    finally:
+        release.set()
+        if task is not None:
+            await asyncio.gather(task, return_exceptions=True)
+        await lifecycle.close()

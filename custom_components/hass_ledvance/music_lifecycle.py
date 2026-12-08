@@ -28,6 +28,19 @@ async def _unavailable_worker(producer, publish) -> None:
     raise RuntimeError("Hybrid music analysis is not configured")
 
 
+async def _finish_transaction(operation):
+    """Drain a transaction through repeated caller cancellation."""
+    task = asyncio.create_task(operation)
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+    result = task.result()
+    return result, cancelled
+
+
 class MusicLifecycle:
     """Own entry-scoped runtimes and one HA stop subscription."""
 
@@ -42,6 +55,7 @@ class MusicLifecycle:
         self._startup_lock = asyncio.Lock()
         self._adapters: dict[DeviceLease, RecoveryDevice] = {}
         self._outputs: dict[DeviceLease, asyncio.Task[None]] = {}
+        self._watchdog_cleanups: dict[DeviceLease, asyncio.Task[None]] = {}
         self._device_session_lock = asyncio.Lock()
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
@@ -101,7 +115,19 @@ class MusicLifecycle:
         self, entry_id: str, device_id: str, session_id: str,
         adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,
     ) -> tuple[DeviceLease, Producer]:
-        """Trusted internal activation; adapter must implement both protocols."""
+        """Complete activation or roll back even when the caller disappears."""
+        result, cancelled = await _finish_transaction(
+            self._start_device(entry_id, device_id, session_id, adapter, source, settings)
+        )
+        if cancelled:
+            await _finish_transaction(self._stop_device(result[0]))
+            raise asyncio.CancelledError
+        return result
+
+    async def _start_device(
+        self, entry_id: str, device_id: str, session_id: str,
+        adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,
+    ) -> tuple[DeviceLease, Producer]:
         async with self._device_session_lock:
             runtime = self.get(entry_id)
             if runtime is None or not self._recovery_enabled:
@@ -123,7 +149,7 @@ class MusicLifecycle:
                 await self.controller.execute(lease, activate)
                 if self.get(entry_id) is not runtime:
                     raise RuntimeError("Music lifecycle stopping")
-                output = DeviceOutput(runtime, self.controller, lease, adapter, self.async_stop_device)
+                output = DeviceOutput(runtime, self.controller, lease, adapter, self._watchdog_stop)
                 task = asyncio.create_task(output.run())
                 self._outputs[lease] = task
                 task.add_done_callback(lambda done: self._output_done(lease, done))
@@ -153,8 +179,28 @@ class MusicLifecycle:
         task.cancel()
         await asyncio.gather(task, return_exceptions=True)
 
+    async def _watchdog_stop(self, lease: DeviceLease) -> None:
+        """Fence immediately and schedule cleanup outside the output task."""
+        self.ownership.begin_retire(lease)
+        if lease not in self._watchdog_cleanups:
+            task = asyncio.create_task(self._stop_device(lease))
+            self._watchdog_cleanups[lease] = task
+
+            def done(finished):
+                self._watchdog_cleanups.pop(lease, None)
+                if not finished.cancelled() and finished.exception() is not None:
+                    _LOGGER.warning("Music watchdog recovery incomplete for device %s", lease.device_id)
+
+            task.add_done_callback(done)
+
     async def async_stop_device(self, lease: DeviceLease) -> None:
-        """Fence, detach and attempt restore of one explicitly prepared device."""
+        """Finish cleanup despite repeated caller cancellation."""
+        self.ownership.begin_retire(lease)
+        _, cancelled = await _finish_transaction(self._stop_device(lease))
+        if cancelled:
+            raise asyncio.CancelledError
+
+    async def _stop_device(self, lease: DeviceLease) -> None:
         async with self._device_session_lock:
             adapter = self._adapters.get(lease)
             if adapter is None:
@@ -212,11 +258,21 @@ class MusicLifecycle:
                 # Physical subscriptions must use canonical device IDs.
                 await runtime.detach(lease.device_id)
 
-        result = await self.controller.override_command(device_id, build, operation, detach)
-        if result == "lan":
-            for lease in tuple(self._adapters):
-                if lease.device_id == device_id and self.recovery.can_acquire(device_id):
-                    self._adapters.pop(lease, None)
+        async def transaction():
+            async with self._device_session_lock:
+                try:
+                    return await self.controller.override_command(device_id, build, operation, detach)
+                finally:
+                    for lease in tuple(self._adapters):
+                        if lease.device_id != device_id or self.ownership.permits_output(lease):
+                            continue
+                        await self._drain_output(lease)
+                        if self.recovery.can_acquire(device_id):
+                            self._adapters.pop(lease, None)
+
+        result, cancelled = await _finish_transaction(transaction())
+        if cancelled:
+            raise asyncio.CancelledError
         return result
 
     @callback
@@ -265,6 +321,8 @@ class MusicLifecycle:
             *(self.remove(entry_id) for entry_id in tuple(self._entries)),
             return_exceptions=True,
         )
+        if self._watchdog_cleanups:
+            await asyncio.gather(*tuple(self._watchdog_cleanups.values()), return_exceptions=True)
         for result in results:
             if isinstance(result, BaseException):
                 raise result

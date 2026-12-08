@@ -1,0 +1,5 @@
+# E3c.2b.5d.3b transaction hardening
+
+All six workflows at ef1a10d1 passed. Managed activation and explicit stop now drain shielded transactions through repeated caller cancellation. Cancelled successful activation is rolled back before cancellation propagates. Watchdog schedules fenced cleanup independently of its output task, avoiding self-drain cycles. Explicit coordinator override serializes with activation and stop; revoked output is drained after the controller lock is released, including failed commands. Two parameterized lifecycle tests exercise cancellation during activation and restore using simulated hardware and actual journal storage. CI pending.
+
+Remaining: real coordinator adapter binding, source handoff inside executor lock, exact physical smoothing credit, external device changes, raw prepare API cancellation, journal failure reconciliation and global quotas. Cancellation while an activation transaction is running may briefly activate music before rollback; not an immediate abort. No guarantee against arbitrary process termination or hung I/O; journal is retained on unresolved failure. No physical commands or main changes.
