@@ -83,3 +83,51 @@ async def test_cancelled_unload_cleanup(hass):
     finally:
         release.set()
         await lifecycle.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("offline", [False, True])
+async def test_entry_unload_recovers_or_retains_pending(hass, tmp_path, monkeypatch, offline):
+    monkeypatch.setattr(hass.config, "config_dir", str(tmp_path))
+
+    async def worker(*args):
+        raise AssertionError("Unexpected decoder")
+
+    class Device:
+        def __init__(self):
+            self.original = {"20": False, "21": "white", "22": 298, "23": 154,
+                             "24": "008002F8008D", "25": "00010203"}
+            self.state = self.original.copy()
+            self.offline = False
+
+        async def read_dps(self):
+            return self.state.copy()
+
+        async def write_dps(self, values):
+            if self.offline:
+                raise OSError("offline")
+            self.state.update(values)
+
+    lifecycle = MusicLifecycle(hass, worker)
+    device = Device()
+    try:
+        runtime = lifecycle.add("entry")
+        await lifecycle.async_load_recovery()
+        lease = await lifecycle.async_prepare_device("entry", "device", "session", device)
+        await runtime.attach("device", SourceKey("owner", "station", "direct"))
+        await lifecycle.controller.execute(
+            lease, lambda: device.write_dps({"20": True, "21": "music"})
+        )
+        device.offline = offline
+        await lifecycle.remove("entry")
+        assert runtime.counts == (0, 0, 0)
+        assert not lifecycle.recovery.permits_output(lease)
+        if offline:
+            assert lifecycle.recovery.pending()[0].lease == lease
+            assert lifecycle.ownership.count == 1
+        else:
+            assert device.state == device.original
+            assert lifecycle.recovery.pending() == ()
+            assert lifecycle.ownership.count == 0
+    finally:
+        await lifecycle.close()

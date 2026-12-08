@@ -2,20 +2,22 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 from collections.abc import Callable
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import Event, HomeAssistant, callback
 
 from .const import DOMAIN
-from .music_ownership import DeviceOwnership
+from .music_ownership import DeviceLease, DeviceOwnership
 from .music_recovery import RecoveryJournal
-from .music_recovery_controller import RecoveryController
+from .music_recovery_controller import RecoveryController, RecoveryDevice
 from .music_storage import HARecoveryBackend
 from .music_runtime import MusicRuntime, Worker
 
 # Separate storage: existing DOMAIN mapping contains only coordinators.
 MUSIC_DATA = f"{DOMAIN}_music"
+_LOGGER = logging.getLogger(__name__)
 
 
 async def _unavailable_worker(producer, publish) -> None:
@@ -33,6 +35,8 @@ class MusicLifecycle:
         self.ownership.set_acquisition_guard(self.recovery.can_acquire)
         self.controller = RecoveryController(self.ownership, self.recovery)
         self._recovery_enabled = False
+        self._adapters: dict[DeviceLease, RecoveryDevice] = {}
+        self._device_session_lock = asyncio.Lock()
         self._entries: dict[str, MusicRuntime] = {}
         self._closing: dict[str, asyncio.Task[None]] = {}
         self._stopped = False
@@ -48,6 +52,44 @@ class MusicLifecycle:
         """Explicitly load recovery before enabling physical device acquisition."""
         await self.recovery.async_load()
         self._recovery_enabled = True
+
+    async def async_prepare_device(
+        self, entry_id: str, device_id: str, session_id: str, adapter: RecoveryDevice
+    ) -> DeviceLease:
+        """Register an explicitly prepared device for lifecycle cleanup."""
+        async with self._device_session_lock:
+            if not self._recovery_enabled or self.get(entry_id) is None:
+                raise RuntimeError("Physical music session unavailable")
+            lease = await self.controller.prepare(device_id, entry_id, session_id, adapter)
+            self._adapters.setdefault(lease, adapter)
+            if self._stopped or entry_id in self._closing:
+                self.ownership.begin_retire(lease)
+                raise RuntimeError("Music lifecycle stopping during preparation")
+            return lease
+
+    async def _cleanup_entry(self, entry_id: str, runtime: MusicRuntime) -> None:
+        """Fence output, drain workers, attempt recovery before coordinator unload."""
+        async with self._device_session_lock:
+            for lease in self.ownership.leases_for_entry(entry_id):
+                self.ownership.begin_retire(lease)
+            try:
+                await runtime.close()
+            finally:
+                for lease, adapter in tuple(self._adapters.items()):
+                    if lease.entry_id != entry_id:
+                        continue
+                    try:
+                        record = next((r for r in self.recovery.pending()
+                                       if r.lease == lease), None)
+                        if record is not None and record.disposition == "restore":
+                            await self.controller.restore(
+                                lease.device_id, adapter, expected_lease=lease
+                            )
+                    except Exception:
+                        # Keep durable pending recovery and the ownership fence.
+                        _LOGGER.warning("Music shutdown recovery incomplete for device %s", lease.device_id)
+                    finally:
+                        self._adapters.pop(lease, None)
 
     async def async_override(self, device_id: str, operation) -> None:
         if not self._recovery_enabled:
@@ -65,7 +107,12 @@ class MusicLifecycle:
                 # Physical subscriptions must use canonical device IDs.
                 await runtime.detach(lease.device_id)
 
-        return await self.controller.override_command(device_id, build, operation, detach)
+        result = await self.controller.override_command(device_id, build, operation, detach)
+        if result == "lan":
+            for lease in tuple(self._adapters):
+                if lease.device_id == device_id and self.recovery.can_acquire(device_id):
+                    self._adapters.pop(lease, None)
+        return result
 
     @callback
     def add(self, entry_id: str) -> MusicRuntime:
@@ -89,7 +136,9 @@ class MusicLifecycle:
             runtime = self._entries.get(entry_id)
             if runtime is None:
                 return
-            cleanup = asyncio.create_task(runtime.close())
+            for lease in self.ownership.leases_for_entry(entry_id):
+                self.ownership.begin_retire(lease)
+            cleanup = asyncio.create_task(self._cleanup_entry(entry_id, runtime))
             self._closing[entry_id] = cleanup
         # A cancelled unload must not cancel the underlying cleanup.
         await asyncio.shield(cleanup)
