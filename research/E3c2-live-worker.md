@@ -1,0 +1,5 @@
+# E3c.2b stream qualification: live analysis worker
+
+All six workflows at 8cd3a16d passed. LiveAnalysisWorker composes HTTP bytes -> pipe-only FFmpeg -> PCMAnalyzer using an injected trusted SourceKey-to-URL resolver. Sequential reconnect delays 2/4/8/15/15 seconds, reset after 30 seconds of continuous feature delivery. EOF is a live failure. Policy errors and missing executable are not retried. Sequence and audio clock remain monotonic with a one-second discontinuity on retry; late windows are discarded rather than replayed in bursts. Four offline regression tests cover retry, policy failure, runtime sharing and lag. CI pending.
+
+Production HA lifecycle still uses the unavailable worker until an authorized station resolver is wired; no public endpoint or live request is enabled. Late windows after prolonged lag may remain dropped until the stream catches up or reconnects; true source playout latency is not measurable from PCM timestamps alone. Stable reset policy and real HTTP/decoder integration need additional qualification. NumPy/FFmpeg availability, independent reference comparison and physical acceptance remain open. No main modifications.
