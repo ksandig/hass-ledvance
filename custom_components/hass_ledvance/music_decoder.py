@@ -57,7 +57,7 @@ async def _complete(task: asyncio.Task):
 
 @asynccontextmanager
 async def decoder_process(
-    argv: Sequence[str], *, grace: float = 3.0
+    argv: Sequence[str], *, grace: float = 3.0, pipe_input: bool = False
 ) -> AsyncIterator[asyncio.subprocess.Process]:
     """Own a single direct subprocess, including cancellation during spawn."""
     if not argv or isinstance(argv, (str, bytes)):
@@ -67,7 +67,7 @@ async def decoder_process(
     spawn = asyncio.create_task(
         asyncio.create_subprocess_exec(
             *argv,
-            stdin=asyncio.subprocess.DEVNULL,
+            stdin=asyncio.subprocess.PIPE if pipe_input else asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
         )

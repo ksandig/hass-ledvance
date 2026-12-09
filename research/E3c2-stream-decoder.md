@@ -1,0 +1,5 @@
+# E3c.2b stream qualification: pipe-only decode
+
+All six workflows at 63cafff7 passed. New stream_pcm_blocks owns an async audio-byte iterator and an FFmpeg subprocess with stdin pipe enabled. Fixed argv accepts only pipe protocol and mp3/aac/ogg/flac/wav demuxers; no URL or path is supplied. Input writes use bounded blocks and drain timeouts, PCM reads use exact blocks and timeout, input errors propagate, cancellation drains owned tasks and terminates decoder. Existing local decoder defaults unchanged. Five tests added including real WAV byte equivalence and cancellation; CI pending.
+
+This is a decoder boundary, not an OS sandbox against FFmpeg vulnerabilities. MP4 is not yet supported in the pipe path despite HTTP MIME admission; playlist formats deliberately excluded. Real radio startup latency, FFmpeg availability on HA deployments, live worker wiring and numerical FFT reference remain unqualified. No live network, hardware or main changes.
