@@ -22,12 +22,14 @@ Worker = Callable[[Producer, Callable[[Producer, AudioFeature], bool]], Awaitabl
 class MusicRuntime:
     """Serialize subscription changes and await retirement before replacement."""
 
-    def __init__(self, worker: Worker, *, max_sources: int = 8, max_lights: int = 32, quota: MusicQuota | None = None) -> None:
+    def __init__(self, worker: Worker, *, max_sources: int = 8, max_lights: int = 32, quota: MusicQuota | None = None,
+                 admit: Callable[[SourceKey], Awaitable[None]] | None = None) -> None:
         if max_sources < 1 or max_lights < 1:
             raise ValueError("Invalid runtime limits")
         self._max_sources = max_sources
         self._max_lights = max_lights
         self._worker = worker
+        self._admit = admit
         self._quota = quota
         self._quota_owner = object()
         self._registry = MusicSessions()
@@ -83,6 +85,8 @@ class MusicRuntime:
             current = self._subscriptions.get(light)
             if current is not None and current.source.owner != source.owner:
                 raise PermissionError("Subscription belongs to another owner")
+            if self._admit is not None:
+                await self._admit(source)
             if self._quota is not None:
                 self._quota.reserve(self._quota_owner, proposed)
             producer = self._registry.attach(light, source)

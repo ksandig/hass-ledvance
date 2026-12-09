@@ -18,15 +18,12 @@ from .music_recovery_controller import RecoveryController, RecoveryDevice
 from .music_storage import HARecoveryBackend
 from .music_runtime import MusicRuntime, Worker
 from .music_quota import MusicQuota
+from .music_stream_sources import AuthorizedStreams, check_decoder_dependencies
+from .music_live_worker import LiveAnalysisWorker
 
 # Separate storage: existing DOMAIN mapping contains only coordinators.
 MUSIC_DATA = f"{DOMAIN}_music"
 _LOGGER = logging.getLogger(__name__)
-
-
-async def _unavailable_worker(producer, publish) -> None:
-    """Fail closed until the real stream analysis worker is connected."""
-    raise RuntimeError("Hybrid music analysis is not configured")
 
 
 async def _finish_transaction(operation):
@@ -45,8 +42,11 @@ async def _finish_transaction(operation):
 class MusicLifecycle:
     """Own entry-scoped runtimes and one HA stop subscription."""
 
-    def __init__(self, hass: HomeAssistant, worker: Worker) -> None:
-        self._worker = worker
+    def __init__(self, hass: HomeAssistant, worker: Worker | None = None) -> None:
+        self.streams = AuthorizedStreams()
+        self._hass = hass
+        self._managed_worker = worker is None
+        self._worker = worker if worker is not None else LiveAnalysisWorker(self.streams.resolve)
         self.quota = MusicQuota()
         self.ownership = DeviceOwnership()
         self.recovery = RecoveryJournal(HARecoveryBackend(hass), self.ownership)
@@ -65,6 +65,14 @@ class MusicLifecycle:
         self._unsubscribe: Callable[[], None] | None = hass.bus.async_listen_once(
             EVENT_HOMEASSISTANT_STOP, self._async_stop
         )
+
+    async def _admit_source(self, source: SourceKey) -> None:
+        if source.mode != "hybrid" or not self._managed_worker:
+            return
+        self.streams.resolve(source)
+        await self._hass.async_add_executor_job(check_decoder_dependencies)
+        # Recheck after the executor await; authorization may have changed.
+        self.streams.resolve(source)
 
     @property
     def recovery_enabled(self) -> bool:
@@ -138,6 +146,7 @@ class MusicLifecycle:
                 runtime = self.get(lease.entry_id)
                 if runtime is None or lease not in self._outputs or not self.recovery.permits_output(lease):
                     raise RuntimeError("Physical music session unavailable")
+                await self._admit_source(source)
                 producer = None
 
                 async def switch():
@@ -162,6 +171,7 @@ class MusicLifecycle:
                 raise RuntimeError("Physical music session unavailable")
             if any(lease.device_id == device_id for lease in self._adapters):
                 raise RuntimeError("Device session already prepared")
+            await self._admit_source(source)
             lease = await self.controller.prepare(device_id, entry_id, session_id, adapter)
             self._adapters[lease] = adapter
             try:
@@ -309,7 +319,7 @@ class MusicLifecycle:
             raise RuntimeError("Music lifecycle is stopping")
         runtime = self._entries.get(entry_id)
         if runtime is None:
-            runtime = MusicRuntime(self._worker, quota=self.quota)
+            runtime = MusicRuntime(self._worker, quota=self.quota, admit=self._admit_source)
             self._entries[entry_id] = runtime
         return runtime
 
@@ -341,6 +351,7 @@ class MusicLifecycle:
 
     async def close(self) -> None:
         self._stopped = True
+        self.streams.clear()
         self.ownership.seal()
         if self._unsubscribe is not None:
             self._unsubscribe()
@@ -361,7 +372,7 @@ def async_music_entry_setup(hass: HomeAssistant, entry_id: str) -> MusicRuntime:
     """Create an idle runtime only after successful entry setup."""
     lifecycle = hass.data.get(MUSIC_DATA)
     if lifecycle is None:
-        lifecycle = MusicLifecycle(hass, _unavailable_worker)
+        lifecycle = MusicLifecycle(hass)
         hass.data[MUSIC_DATA] = lifecycle
     return lifecycle.add(entry_id)
 
@@ -377,6 +388,6 @@ async def async_music_startup(hass: HomeAssistant) -> None:
     """Initialize domain-wide recovery before platforms are exposed."""
     lifecycle = hass.data.get(MUSIC_DATA)
     if lifecycle is None:
-        lifecycle = MusicLifecycle(hass, _unavailable_worker)
+        lifecycle = MusicLifecycle(hass)
         hass.data[MUSIC_DATA] = lifecycle
     await lifecycle.async_startup_recovery()
