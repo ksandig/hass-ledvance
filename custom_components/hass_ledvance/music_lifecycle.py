@@ -57,6 +57,7 @@ class MusicLifecycle:
         self._startup_lock = asyncio.Lock()
         self._adapters: dict[DeviceLease, RecoveryDevice] = {}
         self._outputs: dict[DeviceLease, asyncio.Task[None]] = {}
+        self._activated: set[DeviceLease] = set()
         self._watchdog_cleanups: dict[DeviceLease, asyncio.Task[None]] = {}
         self._device_session_lock = asyncio.Lock()
         self._entries: dict[str, MusicRuntime] = {}
@@ -107,10 +108,46 @@ class MusicLifecycle:
             raise RuntimeError("Recovery journal unavailable")
         return await self.controller.reconcile(device_id, adapter)
 
+    async def async_revoke_source(self, source: SourceKey) -> None:
+        """Fence and stop managed devices before draining revoked sources."""
+        async def transaction():
+            async with self._device_session_lock:
+                self.streams.revoke(source)
+                targets = [
+                    lease for lease in self._adapters
+                    if (runtime := self._entries.get(lease.entry_id)) is not None
+                    and runtime.source_for(lease.device_id) == source
+                ]
+                for lease in targets:
+                    self.ownership.begin_retire(lease)
+                errors = []
+                for lease in targets:
+                    try:
+                        await self._stop_device_locked(lease)
+                    except Exception as exc:
+                        errors.append(exc)
+                for runtime in self._entries.values():
+                    await runtime.revoke_source(source)
+                if errors:
+                    raise RuntimeError("Stream revoked; device recovery pending") from errors[0]
+
+        _, cancelled = await _finish_transaction(transaction())
+        if cancelled:
+            raise asyncio.CancelledError
+
     async def async_prepare_device(
         self, entry_id: str, device_id: str, session_id: str, adapter: RecoveryDevice
     ) -> DeviceLease:
-        """Register an explicitly prepared device for lifecycle cleanup."""
+        """Register preparation; a cancelled caller cannot orphan the lease."""
+        lease, cancelled = await _finish_transaction(
+            self._prepare_device(entry_id, device_id, session_id, adapter)
+        )
+        if cancelled:
+            await _finish_transaction(self._stop_device(lease))
+            raise asyncio.CancelledError
+        return lease
+
+    async def _prepare_device(self, entry_id, device_id, session_id, adapter):
         async with self._device_session_lock:
             if not self._recovery_enabled or self.get(entry_id) is None:
                 raise RuntimeError("Physical music session unavailable")
@@ -190,6 +227,7 @@ class MusicLifecycle:
                 output = DeviceOutput(runtime, self.controller, lease, adapter, self._watchdog_stop)
                 task = asyncio.create_task(output.run())
                 self._outputs[lease] = task
+                self._activated.add(lease)
                 task.add_done_callback(lambda done: self._output_done(lease, done))
                 return lease, producer
             except BaseException:
@@ -240,18 +278,23 @@ class MusicLifecycle:
 
     async def _stop_device(self, lease: DeviceLease) -> None:
         async with self._device_session_lock:
-            adapter = self._adapters.get(lease)
-            if adapter is None:
-                return
-            self.ownership.begin_retire(lease)
-            await self._drain_output(lease)
-            runtime = self._entries.get(lease.entry_id)
-            if runtime is not None:
-                await runtime.detach(lease.device_id)
-            record = next((r for r in self.recovery.pending() if r.lease == lease), None)
-            if record is not None and record.disposition == "restore":
+            await self._stop_device_locked(lease)
+
+    async def _stop_device_locked(self, lease: DeviceLease) -> None:
+        adapter = self._adapters.get(lease)
+        if adapter is None:
+            return
+        self.ownership.begin_retire(lease)
+        await self._drain_output(lease)
+        runtime = self._entries.get(lease.entry_id)
+        if runtime is not None:
+            await runtime.detach(lease.device_id)
+        record = next((r for r in self.recovery.pending() if r.lease == lease), None)
+        if record is not None and record.disposition == "restore":
+            if lease not in self._activated or await self.controller.verify_active_or_supersede(lease, adapter):
                 await self.controller.restore(lease.device_id, adapter, expected_lease=lease)
-            self._adapters.pop(lease, None)
+        self._activated.discard(lease)
+        self._adapters.pop(lease, None)
 
     async def _cleanup_entry(self, entry_id: str, runtime: MusicRuntime) -> None:
         """Fence output, drain workers, attempt recovery before coordinator unload."""
@@ -270,7 +313,8 @@ class MusicLifecycle:
                     try:
                         record = next((r for r in self.recovery.pending()
                                        if r.lease == lease), None)
-                        if record is not None and record.disposition == "restore":
+                        if (record is not None and record.disposition == "restore"
+                                and (lease not in self._activated or await self.controller.verify_active_or_supersede(lease, adapter))):
                             await self.controller.restore(
                                 lease.device_id, adapter, expected_lease=lease
                             )
@@ -278,6 +322,7 @@ class MusicLifecycle:
                         # Keep durable pending recovery and the ownership fence.
                         _LOGGER.warning("Music shutdown recovery incomplete for device %s", lease.device_id)
                     finally:
+                        self._activated.discard(lease)
                         self._adapters.pop(lease, None)
 
     async def async_override(self, device_id: str, operation) -> None:
@@ -306,6 +351,7 @@ class MusicLifecycle:
                             continue
                         await self._drain_output(lease)
                         if self.recovery.can_acquire(device_id):
+                            self._activated.discard(lease)
                             self._adapters.pop(lease, None)
 
         result, cancelled = await _finish_transaction(transaction())

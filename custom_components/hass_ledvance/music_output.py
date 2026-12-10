@@ -51,6 +51,13 @@ class DeviceOutput:
             now = self.clock()
             # Latch elapsed deadlines before observing any newly arrived feature.
             if self.watchdog.check(now) != Health.STOP:
+                monitor = getattr(self.adapter, "check_active", None)
+                if monitor is not None:
+                    try:
+                        await self.controller.execute(self.lease, monitor)
+                    except Exception:
+                        self.watchdog.fault("device_monitor_failure")
+                now = self.clock()
                 feature = self.runtime.latest(self.lease.device_id)
                 if feature is not None:
                     self.watchdog.observe(feature.received, now)

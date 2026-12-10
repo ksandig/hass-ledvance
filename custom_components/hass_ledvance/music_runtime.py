@@ -86,8 +86,39 @@ class MusicRuntime:
                 cancelled = True
         result = task.result()
         if cancelled:
+            cleanup = asyncio.create_task(self._detach_if_current(light, result))
+            while not cleanup.done():
+                try:
+                    await asyncio.shield(cleanup)
+                except asyncio.CancelledError:
+                    pass
+            cleanup.result()
             raise asyncio.CancelledError
         return result
+
+    async def _detach_if_current(self, light: str, producer: Producer) -> None:
+        async with self._lock:
+            if self._subscriptions.get(light) == producer:
+                self._drop(light)
+                await self._collect()
+                self._sync_quota()
+
+    async def revoke_source(self, source: SourceKey) -> None:
+        async with self._lock:
+            for light, producer in tuple(self._subscriptions.items()):
+                if producer.source == source:
+                    self._drop(light)
+            await self._collect()
+            self._sync_quota()
+
+    def source_for(self, light: str) -> SourceKey | None:
+        producer = self._subscriptions.get(light)
+        return producer.source if producer is not None else None
+
+    def _drop(self, light: str) -> None:
+        self._effects.pop(light, None)
+        self._registry.detach(light)
+        self._subscriptions.pop(light, None)
 
     async def _attach(self, light: str, source: SourceKey) -> Producer:
         async with self._lock:
@@ -143,9 +174,7 @@ class MusicRuntime:
 
     async def detach(self, light: str) -> None:
         async with self._lock:
-            self._effects.pop(light, None)
-            self._registry.detach(light)
-            self._subscriptions.pop(light, None)
+            self._drop(light)
             await self._collect()
             self._sync_quota()
 

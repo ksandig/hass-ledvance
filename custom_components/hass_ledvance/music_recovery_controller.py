@@ -138,6 +138,24 @@ class RecoveryController:
             self._ownership.release(record.lease)
             return "already_restored"
 
+    async def verify_active_or_supersede(self, lease: DeviceLease, adapter: RecoveryDevice) -> bool:
+        """Do not restore over a detected external power/mode change."""
+        async with self._lock_for(lease.device_id):
+            record = self._record(lease.device_id)
+            if record.lease != lease or record.disposition != "restore":
+                return False
+            observed = await adapter.read_dps()
+            if type(observed.get("20")) is not bool or not isinstance(observed.get("21"), str):
+                raise OSError("Device mode readback unavailable")
+            if observed["20"] is False or observed["21"] != "music":
+                if all(observed.get(k) == v for k, v in record.snapshot.dps().items()):
+                    await self._journal.resolve(record, verified=True)
+                    self._ownership.release(lease)
+                else:
+                    await self._journal.supersede(lease)
+                return False
+            return True
+
     async def restore(
         self, device_id: str, adapter: RecoveryDevice, *, expected_lease: DeviceLease
     ) -> None:

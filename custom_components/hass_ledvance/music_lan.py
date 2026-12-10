@@ -90,6 +90,28 @@ class MusicLANAdapter:
 
         await self._invoke(write)
 
+    def _check_mode(self, device) -> None:
+        device.add_dps_to_request([20, 21])
+        result = device.status()
+        self._check(result)
+        observed = _response_dps(result)
+        if type(observed.get("20")) is not bool or not isinstance(observed.get("21"), str):
+            raise OSError("Music mode readback unavailable")
+        if observed["20"] is False or observed["21"] != "music":
+            raise ExternalDeviceChange("Device left music mode")
+        self._last_mode_check = monotonic()
+
+    async def check_active(self) -> None:
+        """Read-only monitoring also during audio gaps or suppressed output."""
+        if not self._monitor_mode or monotonic() - self._last_mode_check < 2.0:
+            return
+
+        def check():
+            if monotonic() - self._last_mode_check >= 2.0:
+                self._check_mode(self._factory())
+
+        await self._invoke(check)
+
     async def send_frame(self, frame: MusicFrame, *, expires_at: float) -> bool:
         """Return True only for an attempted, unconfirmed local frame.
 
@@ -103,13 +125,7 @@ class MusicLANAdapter:
                 return False
             device = self._factory()
             if self._monitor_mode and monotonic() - self._last_mode_check >= 2.0:
-                device.add_dps_to_request([20, 21])
-                observed = _response_dps(device.status())
-                if type(observed.get('20')) is not bool or not isinstance(observed.get('21'), str):
-                    raise OSError('Music mode readback unavailable')
-                if observed['20'] is False or observed['21'] != 'music':
-                    raise ExternalDeviceChange('Device left music mode')
-                self._last_mode_check = monotonic()
+                self._check_mode(device)
             if not monotonic() < expires_at:
                 return False
             self._check(device.set_multiple_values({"27": payload}, nowait=True), unconfirmed=True)
