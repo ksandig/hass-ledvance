@@ -25,6 +25,8 @@ LedvanceTuyaConfigEntry = ConfigEntry[LedvanceTuyaCoordinator]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the domain WebSocket API once per HA lifetime."""
     async_register_scene_websocket(hass)
+    from .music_testbridge import register
+    register(hass)
     return True
 
 
