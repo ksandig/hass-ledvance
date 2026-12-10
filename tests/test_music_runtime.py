@@ -111,23 +111,40 @@ async def test_worker_failure_is_observed_and_retired():
 
 @pytest.mark.asyncio
 async def test_failed_worker_replaced_on_explicit_attach():
-    failed = asyncio.Event()
+    fail_first = asyncio.Event()
+    started = asyncio.Event()
+    replacement_started = asyncio.Event()
+    calls = []
 
     async def worker(producer, publish):
-        failed.set()
-        raise RuntimeError("decoder failure")
+        calls.append(producer)
+        if len(calls) == 1:
+            started.set()
+            await fail_first.wait()
+            raise RuntimeError("decoder failure")
+        replacement_started.set()
+        await asyncio.Future()
 
     runtime = MusicRuntime(worker)
     source = SourceKey("owner", "station", "hybrid")
     try:
         first = await runtime.attach("a", source)
-        await runtime.attach("b", source)
-        await asyncio.wait_for(failed.wait(), 1)
+        await asyncio.wait_for(started.wait(), 1)
+        assert await runtime.attach("b", source) == first
+        failed_task = runtime._tasks[first]
+        fail_first.set()
+        with pytest.raises(RuntimeError, match="decoder failure"):
+            await asyncio.wait_for(failed_task, 1)
         assert runtime.latest("a") is None
         second = await runtime.attach("a", source)
         assert second != first
+        await asyncio.wait_for(replacement_started.wait(), 1)
         assert await runtime.attach("b", source) == second
+        assert calls == [first, second]
+        assert runtime.counts == (1, 2, 1)
+        assert first not in runtime._tasks
     finally:
+        fail_first.set()
         await runtime.close()
 
 
