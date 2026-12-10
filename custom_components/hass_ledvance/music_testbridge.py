@@ -23,6 +23,24 @@ from .scene_permissions import can_access_device
 PREFIX = "hass_ledvance/testbench"
 BUSY = DOMAIN + "_testbench_busy"
 MAX_RUN_SECONDS = 20.0
+REPORT = DOMAIN + "_testbench_report"
+
+
+class CountingAdapter:
+    """Observe accepted transport attempts without extra device traffic."""
+
+    def __init__(self, adapter):
+        self.adapter = adapter
+        self.attempted = 0
+
+    def __getattr__(self, name):
+        return getattr(self.adapter, name)
+
+    async def send_frame(self, frame, *, expires_at):
+        sent = await self.adapter.send_frame(frame, expires_at=expires_at)
+        self.attempted += int(sent)
+        return sent
+
 
 
 
@@ -81,6 +99,7 @@ async def probe(hass, connection, msg):
 @websocket_api.websocket_command({
     vol.Required("type"): PREFIX + "/smoke",
     vol.Required("confirm"): vol.All(bool, vol.In([True])),
+    vol.Optional("scenario"): vol.In(["gap", "override", "disconnect"]),
 })
 @websocket_api.async_response
 async def smoke(hass, connection, msg):
@@ -105,6 +124,9 @@ async def smoke(hass, connection, msg):
     connection.subscriptions[msg["id"]] = disconnect
     hass.data[BUSY] = True
     lease = None
+    scenario = msg.get("scenario", "smoke")
+    hass.data.pop(REPORT, None)
+    evidence = {}
     lifecycle = hass.data.get(MUSIC_DATA)
     result = None
     failed = False
@@ -119,6 +141,8 @@ async def smoke(hass, connection, msg):
             adapter = hass.data[DOMAIN][entry].music_lan_adapter(device)
             if grant["expires"] < time() + MAX_RUN_SECONDS:
                 raise RuntimeError("Grant too short")
+            if scenario != "smoke":
+                adapter = CountingAdapter(adapter)
             original = await adapter.read_dps()
             if await authorized(hass, connection.user) != grant:
                 raise RuntimeError("Grant changed")
@@ -127,17 +151,52 @@ async def smoke(hass, connection, msg):
                 SourceKey(connection.user.id, uuid4().hex, "direct"),
                 Settings(minimum=200, maximum=300),
             )
-            for i in range(120):
-                if time() >= grant["expires"]:
-                    raise RuntimeError("Grant expired")
-                if i % 20 == 0 and await authorized(hass, connection.user) != grant:
-                    raise RuntimeError("Grant changed")
-                if not lifecycle.recovery.permits_output(lease):
-                    raise RuntimeError("Session stopped")
-                bands = tuple(.01 if j == (i // 20) % 6 else .0001 for j in range(6))
-                if not runtime.publish(producer, AudioFeature(i, (i+1)*.05, .2, .4, .01, bands, monotonic())):
-                    raise RuntimeError("Feature rejected")
-                await asyncio.sleep(.05)
+            async def publish(start, count):
+                for i in range(start, start + count):
+                    if time() >= grant["expires"]:
+                        raise RuntimeError("Grant expired")
+                    if i % 20 == 0 and await authorized(hass, connection.user) != grant:
+                        raise RuntimeError("Grant changed")
+                    if not lifecycle.recovery.permits_output(lease):
+                        raise RuntimeError("Session stopped")
+                    bands = tuple(.01 if j == (i // 20) % 6 else .0001 for j in range(6))
+                    if not runtime.publish(producer, AudioFeature(i, (i+1)*.05, .2, .4, .01, bands, monotonic())):
+                        raise RuntimeError("Feature rejected")
+                    await asyncio.sleep(.05)
+
+            if scenario == "smoke":
+                await publish(0, 120)
+            elif scenario == "gap":
+                await publish(0, 40)
+                before = adapter.attempted
+                await asyncio.sleep(1.0)
+                held = adapter.attempted
+                await asyncio.sleep(2.0)
+                evidence["hold"] = before > 0 and adapter.attempted == held
+                evidence["active_during_gap"] = lifecycle.recovery.permits_output(lease)
+                await publish(100, 60)
+                evidence["resumed"] = adapter.attempted > held
+            elif scenario == "override":
+                await publish(0, 40)
+                if adapter.attempted == 0 or await authorized(hass, connection.user) != grant:
+                    raise RuntimeError("Override precondition failed")
+                # Deliberately choose a state different from the snapshot.
+                target = {"20": True, "21": "colour" if original.get("21") == "white" else "white"}
+                await hass.data[DOMAIN][entry].async_execute_command(device, target)
+                stopped = adapter.attempted
+                await asyncio.sleep(1.0)
+                observed = await adapter.read_dps()
+                evidence["override_preserved"] = all(observed.get(k) == v for k, v in target.items())
+                evidence["output_stopped"] = adapter.attempted == stopped and not lifecycle.recovery.permits_output(lease)
+            else:
+                await publish(0, 40)
+                if adapter.attempted == 0:
+                    raise RuntimeError("No output")
+                # Client must close after observing this scoped readiness marker.
+                hass.data[REPORT] = (grant, {"disconnect_ready": True})
+                await publish(40, 240)
+                raise RuntimeError("Client did not disconnect")
+
     except asyncio.CancelledError:
         failed = True
         raise
@@ -149,11 +208,19 @@ async def smoke(hass, connection, msg):
                 # The lifecycle fences immediately, drains in-flight I/O and
                 # persists verified recovery even under repeated cancellation.
                 await lifecycle.async_stop_device(lease)
-            if not failed and lease is not None:
+            if (not failed or (scenario == "disconnect" and disconnected)) and lease is not None:
                 observed = await adapter.read_dps()
                 result = {"restored": all(observed.get(str(i)) == original.get(str(i)) for i in range(20,26)),
                           "idle": runtime.counts == (0,0,0),
                           "pending": len(lifecycle.recovery.pending())}
+                if scenario != "smoke":
+                    if scenario == "override":
+                        # Do not restore over the explicit new command.
+                        result.pop("restored")
+                    result.update(evidence)
+                    if scenario == "disconnect":
+                        result["disconnected"] = disconnected
+                        hass.data[REPORT] = (grant, result)
         except Exception:
             result = None
         finally:
@@ -167,6 +234,21 @@ async def smoke(hass, connection, msg):
         connection.send_result(msg["id"], result)
 
 
+@websocket_api.websocket_command({
+    vol.Required("type"): PREFIX + "/status",
+})
+@websocket_api.async_response
+async def status(hass, connection, msg):
+    grant = await authorized(hass, connection.user)
+    if grant is None:
+        connection.send_error(msg["id"], "unauthorized", "Test grant unavailable")
+        return
+    record = hass.data.get(REPORT)
+    report = record[1] if record is not None and record[0] == grant else {}
+    connection.send_result(msg["id"], {"busy": bool(hass.data.get(BUSY)), "report": report})
+
+
 def register(hass):
     websocket_api.async_register_command(hass, probe)
     websocket_api.async_register_command(hass, smoke)
+    websocket_api.async_register_command(hass, status)
