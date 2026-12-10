@@ -114,3 +114,37 @@ async def test_invalid_metadata_blocks_before_client_creation(hass):
         await adapter.read_dps()
     with pytest.raises(OSError, match="changed metadata"):
         await adapter.send_frame(MusicFrame(1, 120), expires_at=monotonic() + 5)
+
+
+@pytest.mark.asyncio
+async def test_common_transport_logs_only_actual_music_writes(hass, caplog):
+    import logging
+
+    client = Client()
+    adapter = MusicLANAdapter(hass, lambda: client, Lock())
+    frame = MusicFrame(1, 120)
+    logger = "custom_components.hass_ledvance.local_control"
+    with caplog.at_level(logging.DEBUG, logger=logger):
+        assert not await adapter.send_frame(frame, expires_at=monotonic() - 1)
+        assert not [r for r in caplog.records if r.name == logger]
+        assert await adapter.send_frame(frame, expires_at=monotonic() + 5)
+        client.result = {"dps": {"21": "white"}}
+        await adapter.write_dps({"21": "white"})
+    messages = [r.getMessage() for r in caplog.records if r.name == logger]
+    assert f"LAN write attempt (nowait=True): {{'27': '{frame.encode()}'}}" in messages
+    assert "LAN write attempt (nowait=False): {'21': 'white'}" in messages
+    assert client.calls == [({"27": frame.encode()}, True), ({"21": "white"}, False)]
+
+
+@pytest.mark.asyncio
+async def test_common_transport_rejected_music_write_is_not_replayed(hass, caplog):
+    import logging
+
+    client = Client()
+    client.result = {"Err": "901", "Error": "offline"}
+    adapter = MusicLANAdapter(hass, lambda: client, Lock())
+    with caplog.at_level(logging.DEBUG, logger="custom_components.hass_ledvance.local_control"):
+        with pytest.raises(OSError):
+            await adapter.send_frame(MusicFrame(1, 120), expires_at=monotonic() + 5)
+    assert len(client.calls) == 1
+    assert "LAN write attempt (nowait=True)" in caplog.text

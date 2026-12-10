@@ -5,7 +5,6 @@ must use RecoveryController for ownership and journal fencing.
 """
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Callable
 from threading import Lock
 from time import monotonic
@@ -15,7 +14,10 @@ from homeassistant.core import HomeAssistant
 
 from .music_codec import MusicFrame
 from .music_recovery_controller import ExternalDeviceChange
-from .local_control import _response_dps
+from .local_control import (
+    _response_dps, async_lan_operation, lan_status, lan_write,
+    tiny_tuya_factory as tiny_tuya_factory,
+)
 
 T = TypeVar("T")
 
@@ -38,23 +40,7 @@ class MusicLANAdapter:
         if self._validate is not None:
             self._validate()
 
-        def locked() -> T:
-            with self._io_lock:
-                return operation()
-
-        # Executor cancellation does not stop synchronous socket operations.
-        # Keep the caller's serialization fence until the actual job completes.
-        task = asyncio.ensure_future(self._hass.async_add_executor_job(locked))
-        cancelled = False
-        while not task.done():
-            try:
-                await asyncio.shield(task)
-            except asyncio.CancelledError:
-                cancelled = True
-        result = task.result()
-        if cancelled:
-            raise asyncio.CancelledError
-        return result
+        return await async_lan_operation(self._hass, self._io_lock, operation)
 
     @staticmethod
     def _check(result: object, *, unconfirmed: bool = False) -> None:
@@ -69,8 +55,7 @@ class MusicLANAdapter:
     async def read_dps(self) -> dict:
         def read() -> dict:
             device = self._factory()
-            device.add_dps_to_request(list(range(20, 26)))
-            result = device.status()
+            result = lan_status(device, list(range(20, 26)))
             self._check(result)
             values = _response_dps(result)
             if not values:
@@ -86,13 +71,12 @@ class MusicLANAdapter:
         target = values.copy()
 
         def write() -> None:
-            self._check(self._factory().set_multiple_values(target, nowait=False))
+            self._check(lan_write(self._factory(), target, nowait=False))
 
         await self._invoke(write)
 
     def _check_mode(self, device) -> None:
-        device.add_dps_to_request([20, 21])
-        result = device.status()
+        result = lan_status(device, [20, 21])
         self._check(result)
         observed = _response_dps(result)
         if type(observed.get("20")) is not bool or not isinstance(observed.get("21"), str):
@@ -128,23 +112,8 @@ class MusicLANAdapter:
                 self._check_mode(device)
             if not monotonic() < expires_at:
                 return False
-            self._check(device.set_multiple_values({"27": payload}, nowait=True), unconfirmed=True)
+            self._check(lan_write(device, {"27": payload}, nowait=True), unconfirmed=True)
             return True
 
         return await self._invoke(send)
 
-
-def tiny_tuya_factory(device_id: str, ip: str, local_key: str, version: str) -> Callable:
-    """Construct clients only inside executor jobs; never log credentials."""
-    def factory():
-        import tinytuya
-
-        device = tinytuya.OutletDevice(
-            dev_id=device_id, address=ip, local_key=local_key, version=float(version),
-        )
-        device.set_socketTimeout(3)
-        device.set_socketRetryLimit(1)
-        device.set_socketRetryDelay(0)
-        return device
-
-    return factory

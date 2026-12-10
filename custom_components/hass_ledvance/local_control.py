@@ -6,6 +6,8 @@ import logging
 import re
 import threading
 import time
+from collections.abc import Callable
+from typing import TypeVar
 
 from homeassistant.core import HomeAssistant
 
@@ -17,6 +19,69 @@ _LOGGER = logging.getLogger(__name__)
 _LOCAL_TIMEOUT = 3  # seconds to wait for local response
 _READBACK_ATTEMPTS = 2
 _READBACK_RETRY_DELAY = 0.1
+T = TypeVar("T")
+
+
+def create_lan_client(device_id: str, ip: str, local_key: str, version: str):
+    """Create the common TinyTuya client; never log credentials."""
+    import tinytuya
+
+    device = tinytuya.OutletDevice(
+        dev_id=device_id, address=ip, local_key=local_key, version=float(version),
+    )
+    device.set_socketTimeout(_LOCAL_TIMEOUT)
+    device.set_socketRetryLimit(1)
+    device.set_socketRetryDelay(0)
+    return device
+
+
+def tiny_tuya_factory(device_id: str, ip: str, local_key: str, version: str) -> Callable:
+    """Defer client creation until the locked executor operation."""
+    return lambda: create_lan_client(device_id, ip, local_key, version)
+
+
+async def async_lan_operation(
+    hass: HomeAssistant, io_lock: threading.Lock, operation: Callable[[], T],
+) -> T:
+    """Drain synchronous I/O on cancellation before releasing caller fences."""
+    def locked() -> T:
+        with io_lock:
+            return operation()
+
+    task = asyncio.ensure_future(hass.async_add_executor_job(locked))
+    cancelled = False
+    while not task.done():
+        try:
+            await asyncio.shield(task)
+        except asyncio.CancelledError:
+            cancelled = True
+    result = task.result()
+    if cancelled:
+        raise asyncio.CancelledError
+    return result
+
+
+def lan_write(device, values: dict, *, nowait: bool):
+    """Single physical write, with common logging of attempts and outcomes.
+
+    Caller owns the I/O lock and any authorization/expiry checks.
+    A return from TinyTuya is not necessarily a device confirmation.
+    """
+    _LOGGER.debug("LAN write attempt (nowait=%s): %s", nowait, values)
+    try:
+        result = device.set_multiple_values(values, nowait=nowait)
+    except Exception as exc:
+        _LOGGER.debug("LAN write outcome unknown: %s", type(exc).__name__)
+        raise
+    _LOGGER.debug("LAN write returned (nowait=%s, confirmation separate): %s", nowait, values)
+    return result
+
+
+def lan_status(device, ids: list[int]):
+    """Request status without introducing any additional readback rounds."""
+    device.add_dps_to_request(ids)
+    return device.status()
+
 
 
 async def async_send_command(
@@ -136,20 +201,14 @@ def _send_local(
     (legacy cloud fallback for transport/setup errors).
     """
     try:
-        import tinytuya
-        device = tinytuya.OutletDevice(
-            dev_id=device_id, address=ip, local_key=local_key, version=float(version),
-        )
-        device.set_socketTimeout(_LOCAL_TIMEOUT)
-        device.set_socketRetryLimit(1)
-        device.set_socketRetryDelay(0)
+        device = create_lan_client(device_id, ip, local_key, version)
     except Exception:
         _LOGGER.debug("LAN command setup failed for %s", device_id)
         return "failed"
 
     target = {str(k): v for k, v in dps_dict.items()}
     try:
-        result = device.set_multiple_values(dps_dict, nowait=False)
+        result = lan_write(device, dps_dict, nowait=False)
     except Exception:
         _LOGGER.debug("LAN write exception for %s; outcome unknown", device_id)
         result = None
@@ -178,8 +237,7 @@ def _send_local(
             _LOGGER.debug("LAN confirmation updatedps failed for %s: attempt %d", device_id, attempt)
         if _missing(target, observed, hex_dps):
             try:
-                device.add_dps_to_request([int(k) for k in target if k.isdigit() and 1 <= int(k) <= 255])
-                readback = _response_dps(device.status())
+                readback = _response_dps(lan_status(device, [int(k) for k in target if k.isdigit() and 1 <= int(k) <= 255]))
                 _LOGGER.debug("LAN confirmation status for %s: attempt %d, DPS %s", device_id, attempt, readback)
                 observed.update(readback)
             except Exception:
