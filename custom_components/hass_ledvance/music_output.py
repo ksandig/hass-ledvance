@@ -61,7 +61,7 @@ class DeviceOutput:
                         frame = candidate[2]
                         async def send():
                             # Reject a source change or stale feature while waiting for the fence.
-                            if (self.runtime.latest(self.lease.device_id) is not feature
+                            if (self.clock() >= feature.received + self.watchdog.freshness
                                     or not self.runtime.candidate_is_current(self.lease.device_id, candidate)):
                                 self.expired += 1
                                 return

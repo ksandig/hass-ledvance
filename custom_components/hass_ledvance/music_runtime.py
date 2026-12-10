@@ -39,6 +39,7 @@ class MusicRuntime:
         self._closed = False
         self._effects: dict[str, EffectSession] = {}
         self._retiring: dict[Producer, asyncio.Task[None]] = {}
+        self._worker_tokens: dict[Producer, object] = {}
         self._scheduler: OutputScheduler | None = None
 
     async def _run(self, producer: Producer) -> None:
@@ -64,6 +65,9 @@ class MusicRuntime:
         await asyncio.shield(cleanup)
         self._retiring.pop(producer, None)
         self._tasks.pop(producer, None)
+        token = self._worker_tokens.pop(producer, None)
+        if token is not None and self._quota is not None:
+            self._quota.finish_worker(token)
 
     async def _collect(self) -> None:
         active = set(self._subscriptions.values())
@@ -72,6 +76,20 @@ class MusicRuntime:
                 await self._retire(producer)
 
     async def attach(self, light: str, source: SourceKey) -> Producer:
+        """Finish a started registry transition even if the caller is cancelled."""
+        task = asyncio.create_task(self._attach(light, source))
+        cancelled = False
+        while not task.done():
+            try:
+                await asyncio.shield(task)
+            except asyncio.CancelledError:
+                cancelled = True
+        result = task.result()
+        if cancelled:
+            raise asyncio.CancelledError
+        return result
+
+    async def _attach(self, light: str, source: SourceKey) -> Producer:
         async with self._lock:
             if self._closed:
                 raise RuntimeError("Music runtime is closed")
@@ -104,7 +122,18 @@ class MusicRuntime:
             if source.mode == "hybrid" and producer not in self._tasks:
                 token = object()
                 if self._quota is not None:
-                    self._quota.start_worker(token)
+                    try:
+                        self._quota.start_worker(token)
+                    except RuntimeError:
+                        # Fail closed rather than retain an orphan subscription.
+                        for key, active in tuple(self._subscriptions.items()):
+                            if active == producer:
+                                self._registry.detach(key)
+                                self._subscriptions.pop(key)
+                                self._effects.pop(key, None)
+                        self._sync_quota()
+                        raise
+                    self._worker_tokens[producer] = token
                 task = asyncio.create_task(self._run(producer))
                 if self._quota is not None:
                     task.add_done_callback(lambda _, token=token: self._quota.finish_worker(token))
@@ -169,18 +198,19 @@ class MusicRuntime:
         if effect is None or producer is None or self.latest(light) is None:
             return None
         frame = effect.tick(producer, now, commit=False)
-        return (effect, producer, frame) if frame is not None else None
+        return (effect, producer, frame, effect.proposed_credit, effect.epoch) if frame is not None else None
 
     def candidate_is_current(self, light: str, candidate) -> bool:
-        effect, producer, _ = candidate
-        return self._effects.get(light) is effect and self._subscriptions.get(light) == producer
+        effect, producer, _, _, epoch = candidate
+        return (self._effects.get(light) is effect and self._subscriptions.get(light) == producer
+                and effect.epoch == epoch)
 
     def commit_attempt(self, light: str, candidate, now: float) -> None:
         """Advance the output anchor only for the same effect and producer."""
-        effect, producer, frame = candidate
+        effect, producer, frame, credit, epoch = candidate
         if self._effects.get(light) is effect and self._subscriptions.get(light) == producer:
             effect.policy.commit(frame)
-            effect.policy.credit = 0.0
+            effect.policy.credit = credit if effect.epoch == epoch else 0.0
             effect.policy.t = now
 
     def tick_all(self) -> dict[str, MusicFrame]:

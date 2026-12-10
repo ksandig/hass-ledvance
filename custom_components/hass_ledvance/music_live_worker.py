@@ -50,6 +50,9 @@ class LiveAnalysisWorker:
         audio_end = 0.0
         failures = 0
         while True:
+            # Revocation must also prevent the next reconnect.
+            if self._resolve(producer.source) != url:
+                raise PermissionError("Stream authorization changed")
             analyzer = PCMAnalyzer()
             origin = None
             first_delivery = None
@@ -68,6 +71,8 @@ class LiveAnalysisWorker:
                             # Do not replay a backlog in a burst. Drop late
                             # windows, retaining their true audio-clock offset.
                             audio_end = offset + frame.audio_time
+                            if now - deadline > 1.0:
+                                raise OSError("Live audio backlog exceeded")
                             if now - deadline > .25:
                                 continue
                             if last_delivery is not None:

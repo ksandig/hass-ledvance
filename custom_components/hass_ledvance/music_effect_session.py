@@ -23,11 +23,14 @@ class EffectSession:
         self.feature: AudioFeature | None = None
         self.frame: MusicFrame | None = None
         self.last_tick: float | None = None
+        self.proposed_credit = 0.0
+        self.epoch = 0
         self.engine = Engine(settings)
         self.hue = HueFilter(settings)
         self.onset = OnsetDetector(settings)
 
     def _recover(self, now: float) -> None:
+        self.epoch += 1
         self.engine = Engine(self.settings)
         self.hue = HueFilter(self.settings)
         self.onset = OnsetDetector(self.settings)
@@ -88,6 +91,7 @@ class EffectSession:
         candidate = self.policy.choose(self.frame, now)
         if self.settings.suppress and candidate == self.policy.last:
             return None
+        self.proposed_credit = self.policy.credit
         if commit:
             self.policy.commit(candidate)
         else:
