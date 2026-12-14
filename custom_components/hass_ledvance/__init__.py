@@ -13,6 +13,7 @@ from .api import TuyaAPI
 from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
+from .frontend import async_register_card, async_remove_card
 from .scene_services import async_register_scene_services, async_unregister_scene_services
 from .scene_websocket import async_register_scene_websocket
 
@@ -97,6 +98,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
     entry.runtime_data = coordinator
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     async_register_scene_services(hass)
+    try:
+        await async_register_card(hass)
+    except Exception as exc:
+        _LOGGER.warning("Dashboard card registration failed (%s); device control remains available", type(exc).__name__)
     return True
 
 
@@ -110,3 +115,14 @@ async def async_unload_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry
         hass.data[DOMAIN].pop(entry.entry_id, None)
         async_unregister_scene_services(hass)
     return unloaded
+
+
+async def async_remove_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry) -> None:
+    """Remove the shared resource only when the final account is deleted."""
+    if any(other.entry_id != entry.entry_id
+           for other in hass.config_entries.async_entries(DOMAIN)):
+        return
+    try:
+        await async_remove_card(hass)
+    except Exception as exc:
+        _LOGGER.warning("Dashboard resource removal failed (%s)", type(exc).__name__)

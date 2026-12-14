@@ -75,7 +75,7 @@ See [configuration and operating modes](docs/configuration.md).
 
 ## Scenes and companion card
 
-Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github.com/ksandig/lovelace-ledvance-lights) card (see its repository for available releases). The card provides light controls, scene previews, filters, Basic and Advanced scene editors and DP25 tools. It has no separate connection to the devices.
+Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github.com/ksandig/lovelace-ledvance-lights) card. The E2d candidate bundles the card and registers it automatically for storage-managed dashboards; see [bundled card migration](docs/e2d-b-bundled-card.md). Published 0.5.1 still uses the separate card installation. The card provides light controls, scene previews, filters, Basic and Advanced scene editors and DP25 tools. It has no separate connection to the devices.
 
 The bundled OEM catalog is separate from cached Tuya presets. OEM templates are immutable; copy them to user scenes to edit. User scenes are shared per configuration entry. Saving does not activate a scene. Tuya catalog refresh is available in Hybrid or Cloud-only mode.
 
