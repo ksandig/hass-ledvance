@@ -1,11 +1,13 @@
 """Tests for the Ledvance/Tuya config flow."""
 from __future__ import annotations
 
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 from homeassistant import config_entries, data_entry_flow
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
+from homeassistant.helpers.selector import TextSelector, TextSelectorType
+from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.hass_ledvance.const import CONF_REGION, DOMAIN
 from custom_components.hass_ledvance.exceptions import CannotConnect, InvalidAuthentication
@@ -163,3 +165,46 @@ class TestConfigFlowDuplicatePrevention:
             )
 
         assert result["type"] == data_entry_flow.FlowResultType.CREATE_ENTRY
+
+
+async def test_password_selector_is_masked(hass):
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    selector = next(v for k, v in result["data_schema"].schema.items()
+                    if k.schema == CONF_PASSWORD)
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == TextSelectorType.PASSWORD
+
+
+async def test_reauth_reject_then_accept(hass):
+    old_data = {**VALID_INPUT, "_sid": "old-sid", "_refresh_token": "old-token",
+                "_reauth_required": True}
+    entry = MockConfigEntry(domain=DOMAIN, data=old_data,
+                            unique_id="user@example.com_EU")
+    entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_REAUTH,
+                         "entry_id": entry.entry_id}, data=old_data
+    )
+    assert result["step_id"] == "reauth_confirm"
+    selector = next(v for k, v in result["data_schema"].schema.items()
+                    if k.schema == CONF_PASSWORD)
+    assert isinstance(selector, TextSelector)
+    assert selector.config["type"] == TextSelectorType.PASSWORD
+    with _patch_validate(InvalidAuthentication()):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], user_input={CONF_PASSWORD: "wrong"}
+        )
+    assert result["errors"]["base"] == "invalid_auth"
+    assert dict(entry.data) == old_data
+    with _patch_validate() as validate, patch.object(
+        hass.config_entries, "async_reload", new_callable=AsyncMock, return_value=True
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], user_input={CONF_PASSWORD: "new-password"}
+        )
+        assert validate.call_args.args[1] == {**VALID_INPUT, CONF_PASSWORD: "new-password"}
+    assert result["type"] == data_entry_flow.FlowResultType.ABORT
+    assert result["reason"] == "reauth_successful"
+    assert dict(entry.data) == {**VALID_INPUT, CONF_PASSWORD: "new-password"}

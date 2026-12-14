@@ -131,3 +131,32 @@ async def test_hex_data_confirmation_is_case_insensitive(hass, cloud, lan):
     assert await async_send_command(hass, cloud, fake, {"24": "00ab00cd00ef"}, Lock()) == "lan"
     device.updatedps.assert_not_called()
     cloud.set_dps.assert_not_called()
+
+
+@pytest.mark.parametrize("allow_cloud", [True, False])
+async def test_reauth_pending_preserves_confirmed_lan(hass, cloud, lan, allow_cloud):
+    cloud.auth_rejected = True
+    _, device = lan
+    assert await async_send_command(
+        hass, cloud, FakeDevice(), {"1": True}, Lock(), allow_cloud=allow_cloud
+    ) == "lan"
+    device.set_multiple_values.assert_called_once()
+    cloud.set_dps.assert_not_called()
+
+
+async def test_reauth_pending_blocks_failed_lan_fallback(hass, cloud, lan):
+    cloud.auth_rejected = True
+    _, device = lan
+    device.set_multiple_values.return_value = {"Error": "connect", "Err": "901"}
+    assert await async_send_command(hass, cloud, FakeDevice(), {"1": True}, Lock()) is False
+    cloud.set_dps.assert_not_called()
+
+
+async def test_reauth_pending_cloud_only_never_uses_lan(hass, cloud, lan):
+    cloud.auth_rejected = True
+    module, _ = lan
+    assert await async_send_command(
+        hass, cloud, FakeDevice(), {"1": True}, Lock(), allow_lan=False
+    ) is False
+    module.OutletDevice.assert_not_called()
+    cloud.set_dps.assert_not_called()
