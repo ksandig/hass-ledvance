@@ -6,6 +6,7 @@ import logging
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.typing import ConfigType
 
 from .api import TuyaAPI
@@ -18,6 +19,7 @@ from .scene_websocket import async_register_scene_websocket
 _LOGGER = logging.getLogger(__name__)
 _CONF_SID = "_sid"
 _CONF_REFRESH_TOKEN = "_refresh_token"
+_CONF_REAUTH_REQUIRED = "_reauth_required"
 LedvanceTuyaConfigEntry = ConfigEntry[LedvanceTuyaCoordinator]
 
 
@@ -54,6 +56,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
     )
     @callback
     def _start_reauth() -> None:
+        if entry.data[CONF_PASSWORD] != original_password:
+            return
+        data = dict(entry.data)
+        data.pop(_CONF_SID, None)
+        data.pop(_CONF_REFRESH_TOKEN, None)
+        data[_CONF_REAUTH_REQUIRED] = True
+        hass.config_entries.async_update_entry(entry, data=data)
         entry.async_start_reauth(hass)
 
     api.on_auth_rejected = lambda: hass.loop.call_soon_threadsafe(_start_reauth)
@@ -71,7 +80,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
     )
     await coordinator.async_load_device_cache()
     await coordinator.async_load_scene_storage(entry.entry_id)
-    await coordinator.async_config_entry_first_refresh()
+    if entry.data.get(_CONF_REAUTH_REQUIRED):
+        api.auth_rejected = True
+        api.sid = None
+        api.refresh_token = ""
+        if coordinator.mode != "lan_only":
+            entry.async_start_reauth(hass)
+    try:
+        await coordinator.async_config_entry_first_refresh()
+    except Exception as exc:
+        if api.auth_rejected:
+            raise ConfigEntryAuthFailed("Reauthentication required") from exc
+        raise
 
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
     entry.runtime_data = coordinator
