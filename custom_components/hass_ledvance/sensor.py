@@ -1,7 +1,7 @@
 """Sensor platform for Ledvance/Tuya integration.
 
 Two categories:
-  - Diagnostic sensors (all devices)     — device ID, IP, MAC, local key, firmware version
+  - Diagnostic sensors (all devices)     — IP addresses and protocol version
   - Power monitoring sensors (socket_strip) — current, voltage, power, energy
 """
 from __future__ import annotations
@@ -26,6 +26,7 @@ from homeassistant.const import (
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -66,13 +67,6 @@ DIAG_SENSOR_DESCRIPTIONS: tuple[LedvanceDiagSensorDescription, ...] = (
         entity_category=EntityCategory.DIAGNOSTIC,
         entity_registry_enabled_default=False,
         value_fn=lambda d: d.ip,
-    ),
-    LedvanceDiagSensorDescription(
-        key="local_key",
-        name="Local Key",
-        entity_category=EntityCategory.DIAGNOSTIC,
-        entity_registry_enabled_default=False,
-        value_fn=lambda d: d.local_key or None,
     ),
     LedvanceDiagSensorDescription(
         key="protocol_version",
@@ -149,6 +143,12 @@ async def async_setup_entry(
 ) -> None:
     """Set up Ledvance/Tuya sensor entities."""
     coordinator: LedvanceTuyaCoordinator = hass.data[DOMAIN][entry.entry_id]
+    registry = er.async_get(hass)
+    for old in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if (old.domain == "sensor" and old.platform == DOMAIN
+                and old.unique_id.startswith(f"{entry.entry_id}_")
+                and old.unique_id.endswith("_local_key")):
+            registry.async_remove(old.entity_id)
     entities: list[SensorEntity] = []
 
     for dev_id, dev in coordinator.data.items():
