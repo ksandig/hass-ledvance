@@ -1,0 +1,41 @@
+# Temporary one-time import; remove before merging E2d.
+name: E2d.B import verified companion card
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  import:
+    if: github.repository == 'ksandig/hass-ledvance' && github.event.pull_request.number == 10 && github.event.pull_request.head.repo.full_name == 'ksandig/hass-ledvance' && github.event.pull_request.head.ref == 'feature/e2d-hacs-review'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Import exact published artifact, no rebuild or runtime download
+        shell: bash
+        run: |
+          set -euo pipefail
+          file=custom_components/hass_ledvance/www/lovelace-ledvance-lights.js
+          digest=dea278671cbfabb1b71bb616f82268ff5b8a80cb4008edc78009536d04b7d3f8
+          if [[ -e "$file" ]]; then
+            printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
+            exit 0
+          fi
+          mkdir -p "$(dirname "$file")"
+          curl --proto '=https' --proto-redir '=https' --fail --silent --show-error --location --retry 3 --max-time 120 \
+            https://github.com/ksandig/lovelace-ledvance-lights/releases/download/0.1.1/lovelace-ledvance-lights.js -o "$file"
+          test "$(wc -c < "$file")" -eq 120451
+          printf '%s  %s\n' "$digest" "$file" | sha256sum -c -
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- "$file"
+          test "$(git diff --cached --name-only)" = "$file"
+          git commit -m 'E2d.B: vendor the accepted companion card 0.1.1 (SHA-256 verified)'
+          # Fixed destination, no force: fail rather than overwrite any concurrent changes.
+          git push origin HEAD:refs/heads/feature/e2d-hacs-review
