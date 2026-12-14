@@ -79,6 +79,21 @@ class TuyaAPI:
         self.refresh_token: str = ""
         self._room_maps: dict[str, dict[str, str]] = {}
         self.rate_limit_events = 0
+        self.auth_rejected = False
+        self.on_auth_rejected: Callable[[], None] | None = None
+
+    def _reject_auth(self) -> None:
+        if self.auth_rejected:
+            return
+        self.auth_rejected = True
+        self.sid = None
+        self.refresh_token = ""
+        if self.on_auth_rejected is not None:
+            self.on_auth_rejected()
+
+    def _check_auth(self) -> None:
+        if self.auth_rejected:
+            raise InvalidAuthentication("Reauthentication required")
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -91,6 +106,7 @@ class TuyaAPI:
         requires_sid: bool = True,
         do_not_relogin: bool = False,
     ) -> dict | list:
+        self._check_auth()
         headers = {"User-Agent": TUYA_USER_AGENT}
         data = (
             {"postData": json.dumps(post_data, separators=(",", ":"))}
@@ -168,6 +184,7 @@ class TuyaAPI:
                 params["requestId"] = str(uuid.uuid4())
                 params["sign"] = self._sign({**params, **sanitized_data})
             except InvalidAuthentication:
+                self._reject_auth()
                 raise
             except InvalidUserSession:
                 if not do_not_relogin:
@@ -244,11 +261,15 @@ class TuyaAPI:
         Falls back to full email/password login only if refresh fails or is
         unavailable.
         """
+        self._check_auth()
         # Try silent refresh first — avoids sending a login push notification
         if self.refresh_token:
             try:
                 self._refresh_session()
                 return
+            except InvalidAuthentication:
+                self._reject_auth()
+                raise
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.debug("Refresh token exchange failed (%s) — falling back to full login", type(exc).__name__)
                 self.refresh_token = ""
@@ -257,6 +278,9 @@ class TuyaAPI:
             try:
                 self._login_once()
                 return
+            except InvalidAuthentication:
+                self._reject_auth()
+                raise
             except TooManyRequests:
                 if attempt == _retries:
                     raise
@@ -382,6 +406,8 @@ class TuyaAPI:
                     raise CannotConnect("Invalid cloud device metadata")
                 info.room_name = dev_room.get(dev_id, "")
                 result.append(info)
+            except InvalidAuthentication:
+                raise
             except Exception as exc:  # noqa: BLE001
                 if strict:
                     raise
