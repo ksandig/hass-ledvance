@@ -53,6 +53,11 @@ for filename in ("__init__.py", "config_flow.py", "services.yaml", "brand/icon.p
     assert (root / filename).stat().st_size > 0
 assert "MIT License" in (root / "LICENSE").read_text(encoding="utf-8")
 assert "public domain" in (root / "textbook_rsa.py").read_text(encoding="utf-8")
+card = (root / "www/lovelace-ledvance-lights.js").read_bytes()
+assert len(card) == 120451
+assert hashlib.sha256(card).hexdigest() == "dea278671cbfabb1b71bb616f82268ff5b8a80cb4008edc78009536d04b7d3f8"
+assert b"ledvance-lights-card" in card
+assert b"@license" in card
 assert not list(root.rglob("__pycache__"))
 print("Installed package: 145 OEM scenes, canonical fingerprint, manifest, translations and licenses OK")
 """

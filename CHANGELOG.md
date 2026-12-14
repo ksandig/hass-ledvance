@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.2 — HACS review corrections
+
+- Remove the Local Key diagnostic sensor and matching obsolete entity registry entries. Historical Recorder states and backups are not automatically purged.
+- Mask passwords in setup and reauthentication. Rejected authentication suspends cloud requests and starts Home Assistant reauth; suspension survives reload/restart. Cached LAN control remains available where supported.
+- Bundle the verified Lovelace LEDVANCE Lights 0.1.1 module, including its licenses. Automatically register one resource in storage-managed Lovelace and migrate known previous resource paths. YAML resources require manual adjustment.
+- Upgrade: back up, install the integration update, restart, verify the bundled resource and card, then remove the separate card installation. Do not remove the integration config entry. See [migration instructions](docs/installation.md).
+- Minimum HA 2025.8.0; scene API v1 and device/scene storage formats unchanged. E2d-RC01 passed 7/7 CI workflows and 112/112 practical checks on HA 2026.12.2; see [acceptance and limits](docs/e2d-c-practical-acceptance.md). Final release validation remains a separate gate.
+- No experimental Music Studio changes.
+
 ## 0.5.1 — Marketplace Preparation
 
 - Correct standard and high-resolution brand logo assets.

@@ -9,6 +9,13 @@
           "password": "Passwort",
           "region": "Region"
         }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Gib das aktuelle Passwort für dein Konto ein.",
+        "data": {
+          "password": "Passwort"
+        }
       }
     },
     "error": {
@@ -17,7 +24,8 @@
       "unknown": "Unerwarteter Fehler. Prüfe das Home-Assistant-Protokoll."
     },
     "abort": {
-      "already_configured": "Dieses Konto ist bereits eingerichtet."
+      "already_configured": "Dieses Konto ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Anmeldung erfolgreich."
     }
   },
   "options": {
