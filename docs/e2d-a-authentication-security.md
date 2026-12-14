@@ -1,6 +1,6 @@
 # E2d.A — HACS review security corrections
 
-Status: implementation and automated regression tests pending final CI and practical acceptance.
+Status: implementation and candidate CI complete; practical main suite accepted. See [E2d.C report](e2d-c-practical-acceptance.md) for evidence and deferred cases.
 Source: https://github.com/hacs/default/pull/15608#pullrequestreview-6327736770
 Development: feature/e2d-hacs-review; internal draft PR #10. Release 0.5.1 and E3 branches are not modified.
 
@@ -17,7 +17,7 @@ Development: feature/e2d-hacs-review; internal draft PR #10. Release 0.5.1 and E
 
 If Local Key sensors were enabled, their previous states may remain in Recorder, exports or backups. Review affected entity history and use Home Assistant's supported recorder.purge_entities action for affected entity IDs if desired; review backups separately. No automatic history purge or device re-pairing is performed. Treat keys that were disclosed as potentially compromised and follow device-specific key rotation/re-pairing guidance. Never include keys, passwords or tokens in test evidence.
 
-## Practical acceptance (all pending)
+## Original practical acceptance plan
 
 Use a disposable test account or controlled authentication fault injection; avoid repeated real invalid logins.
 
