@@ -58,6 +58,7 @@ class LedvanceTuyaConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             data = {**entry.data, CONF_PASSWORD: user_input[CONF_PASSWORD]}
             data.pop("_sid", None)
             data.pop("_refresh_token", None)
+            data.pop("_reauth_required", None)
             try:
                 await _validate_credentials(self.hass, data)
             except InvalidAuthentication:
