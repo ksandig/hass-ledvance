@@ -5,7 +5,7 @@ import logging
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_EMAIL, CONF_PASSWORD
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.typing import ConfigType
 
 from .api import TuyaAPI
@@ -31,13 +31,18 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
     """Set up Ledvance/Tuya from a config entry."""
     region_cfg = REGIONS[entry.data[CONF_REGION]]
 
-    def _persist_tokens(new_sid: str, new_refresh: str) -> None:
-        hass.loop.call_soon_threadsafe(
-            lambda: hass.config_entries.async_update_entry(
-                entry,
-                data={**entry.data, _CONF_SID: new_sid, _CONF_REFRESH_TOKEN: new_refresh},
-            )
+    original_password = entry.data[CONF_PASSWORD]
+
+    @callback
+    def _save_tokens(new_sid: str, new_refresh: str) -> None:
+        if api.auth_rejected or entry.data[CONF_PASSWORD] != original_password:
+            return
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, _CONF_SID: new_sid, _CONF_REFRESH_TOKEN: new_refresh}
         )
+
+    def _persist_tokens(new_sid: str, new_refresh: str) -> None:
+        hass.loop.call_soon_threadsafe(_save_tokens, new_sid, new_refresh)
         _LOGGER.debug("Persisted new SID and refresh token")
 
     api = TuyaAPI(
@@ -47,6 +52,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
         country_code=region_cfg["country_code"],
         on_tokens_updated=_persist_tokens,
     )
+    @callback
+    def _start_reauth() -> None:
+        entry.async_start_reauth(hass)
+
+    api.on_auth_rejected = lambda: hass.loop.call_soon_threadsafe(_start_reauth)
     cached_sid = entry.data.get(_CONF_SID)
     api.refresh_token = entry.data.get(_CONF_REFRESH_TOKEN, "")
     if cached_sid:
