@@ -21,3 +21,7 @@ Before E3c.3, merge the stable 0.5.3 baseline into the music feature branch only
 ## E3c.3 — Package D (2026-12-18)
 
 E3c.2e passed all six push workflows on 4dc9d4f. The [station library](E3c3-station-library.md) adds internal Radio Browser discovery and persistent personal stations. E3c.4 profiles and E3c.5 authenticated commands remain separate.
+
+## E3c.4 — Package E
+
+All six workflows passed for Package D at ac12742. [Personal music profiles](E3c4-music-profiles.md) add immutable effect templates and independent user storage. Next planned block is E3c.5 authenticated API and backend acceptance.

@@ -1,28 +1,21 @@
 """User-scoped, revision-checked station library. No implicit network or playback."""
 from __future__ import annotations
 
-import asyncio
 import json
 from dataclasses import asdict, dataclass
-from hashlib import sha256
 from urllib.parse import parse_qsl, urlsplit
 from uuid import uuid4
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.storage import Store
 
 from . import music_radio
 from .const import DOMAIN
+from .music_collection import MusicCollection, RevisionConflict, collection_for
 from .music_radio import label, station_uuid
 from .music_stream_policy import parse_stream_url, resolve_stream
 
 _MAX_ITEMS = 256
-_MAX_BYTES = 1024 * 1024
 _LIBRARIES = f"{DOMAIN}_music_libraries"
-
-
-class RevisionConflict(RuntimeError):
-    """Reload before editing this library again."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,62 +78,11 @@ def _decode(data: dict) -> tuple[Station, ...]:
     return tuple(result.values())
 
 
-def _unique(pairs):
-    data = dict(pairs)
-    if len(data) != len(pairs):
-        raise ValueError("Duplicate JSON field")
-    return data
-
-
-class StationLibrary:
-    """One writer lock per HA user. Always load the latest stored revision."""
-
-    def __init__(self, store: Store) -> None:
-        self._store = store
-        self._lock = asyncio.Lock()
-
-    async def _read(self) -> Library:
-        data = await self._store.async_load()
-        if data is None:
-            return Library()
-        if (not isinstance(data, dict) or type(data.get("revision")) is not int
-                or data["revision"] < 0):
-            raise ValueError("Invalid stored revision")
-        return Library(data["revision"], _decode({k: v for k, v in data.items() if k != "revision"}))
-
-    async def snapshot(self) -> Library:
-        async with self._lock:
-            return await self._read()
-
-    async def _commit(self, revision: int, change) -> Library:
-        async with self._lock:
-            old = await self._read()
-            if type(revision) is not int or old.revision != revision:
-                raise RevisionConflict("Station library changed")
-            items = {s.id: s for s in old.stations}
-            change(items)
-            if len(items) > _MAX_ITEMS:
-                raise ValueError("Station library full")
-            if tuple(items.values()) == old.stations:
-                return old
-            new = Library(revision + 1, tuple(items.values()))
-
-            async def save():
-                await self._store.async_save({**new.data(), "revision": new.revision})
-                if await self._read() != new:
-                    raise OSError("Station library write failed")
-
-            task = asyncio.create_task(save())
-            cancelled = False
-            while not task.done():
-                try:
-                    await asyncio.shield(task)
-                except asyncio.CancelledError:
-                    cancelled = True
-            task.result()
-            if cancelled:
-                raise asyncio.CancelledError
-            return new
+class StationLibrary(MusicCollection[Library]):
+    snapshot_type = Library
+    item_field = "stations"
+    max_items = _MAX_ITEMS
+    decode = staticmethod(_decode)
 
     async def favorite(self, revision: int, uuid: str, name: str) -> Library:
         station = Station("radio:" + station_uuid(uuid), label(name))
@@ -161,25 +103,6 @@ class StationLibrary:
     async def remove(self, revision: int, station_id: str) -> Library:
         return await self._commit(revision, lambda items: items.pop(station_id))
 
-    async def import_json(self, revision: int, payload: str, *, replace: bool = False) -> Library:
-        if (type(replace) is not bool or not isinstance(payload, str) or len(payload) > _MAX_BYTES
-                or len(payload.encode("utf-8")) > _MAX_BYTES):
-            raise ValueError("Invalid import")
-        try:
-            stations = _decode(json.loads(payload, object_pairs_hook=_unique))
-        except RecursionError:
-            raise ValueError("Import nested too deeply") from None
-
-        def change(items):
-            if replace:
-                items.clear()
-            for item in stations:
-                if item.id in items and items[item.id] != item:
-                    raise ValueError("Station import conflict")
-                items[item.id] = item
-
-        return await self._commit(revision, change)
-
     async def resolve(self, station_id: str) -> str:
         """Resolve on explicit selection. Transport must revalidate at connection time."""
         before = await self.snapshot()
@@ -195,10 +118,5 @@ class StationLibrary:
 
 def library_for(hass: HomeAssistant, user_id: str) -> StationLibrary:
     """Trusted internal boundary. Derive user_id from the authenticated HA session."""
-    if not isinstance(user_id, str) or not user_id.strip() or len(user_id) > 256:
-        raise ValueError("Invalid owner")
-    key = f"{DOMAIN}.music_library.{sha256(user_id.encode()).hexdigest()}"
-    libraries = hass.data.setdefault(_LIBRARIES, {})
-    if key not in libraries:
-        libraries[key] = StationLibrary(Store(hass, 1, key, private=True, atomic_writes=True))
-    return libraries[key]
+    return collection_for(hass, user_id, namespace="music_library", cache=_LIBRARIES,
+                          factory=StationLibrary)
