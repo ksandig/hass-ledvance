@@ -18,7 +18,7 @@ Connect compatible LEDVANCE SMART+ / Tuya-based devices to Home Assistant, with 
 
 Independent development of [buggedcom/hass-ledvance](https://github.com/buggedcom/hass-ledvance), based on upstream 0.1.1 and subsequent upstream fixes. Not affiliated with LEDVANCE or Tuya.
 
-> This documentation describes version 0.5.2, including the HACS review corrections. See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
+> This documentation describes version 0.5.3 (resource ownership correction). See [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for available versions. Older releases have different capabilities and requirements.
 
 ## Features
 
@@ -34,7 +34,7 @@ Independent development of [buggedcom/hass-ledvance](https://github.com/buggedco
 
 ## Requirements and device support
 
-Versions 0.5.0 through 0.5.2 require Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
+Versions 0.5.0 through 0.5.3 require Home Assistant 2025.8.0 or later. The complete automated suite passed on 2025.8.0, 2026.2.3 and 2026.12.0. The reference hardware is the LEDVANCE SMART+ Neonflex 3 m. Other devices are supported according to their reported capabilities; this is not a universal Tuya integration.
 
 Initial setup needs a LEDVANCE account and internet access to obtain device metadata, including local keys and schemas. No separate Tuya developer account is required. Local control requires network reachability from the HA host.
 
@@ -76,7 +76,7 @@ See [configuration and operating modes](docs/configuration.md).
 
 ## Scenes and companion card
 
-Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github.com/ksandig/lovelace-ledvance-lights) card. From 0.5.2 the card is bundled and registered automatically for storage-managed dashboards; see [bundled card migration](docs/e2d-b-bundled-card.md). No separate card installation is needed. After verifying migration, uninstall the old standalone card. Versions up to 0.5.1 use the separate card installation. The card provides light controls, scene previews, filters, Basic and Advanced scene editors and DP25 tools. It has no separate connection to the devices.
+Use native HA effects or the companion [Lovelace LEDVANCE Lights](https://github.com/ksandig/lovelace-ledvance-lights) card. From 0.5.2 the card is bundled and registered automatically for storage-managed dashboards; see [bundled card migration](docs/e2d-b-bundled-card.md). No separate card installation is needed. For 0.5.3 and later, uninstall the old standalone card through HACS (or remove its manually registered resource) before upgrading. Existing foreign resources are never changed by the integration. Versions up to 0.5.1 use the separate card installation. The card provides light controls, scene previews, filters, Basic and Advanced scene editors and DP25 tools. It has no separate connection to the devices.
 
 The bundled OEM catalog is separate from cached Tuya presets. OEM templates are immutable; copy them to user scenes to edit. User scenes are shared per configuration entry. Saving does not activate a scene. Tuya catalog refresh is available in Hybrid or Cloud-only mode.
 
