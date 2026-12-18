@@ -71,3 +71,5 @@
 ## E2e — Dashboard resource ownership
 
 - E2e.A approved 2026-12-18; candidate implementation and tests on fix/e2e-resource-ownership. See [E2e plan](docs/e2e-resource-ownership.md). CI and practical acceptance pending; no merge or release authorized.
+
+- E2e.B: RC01 candidate CI 7/7, operator-reported practical checks 211/211, two destructive scenarios deferred. See [acceptance report](docs/e2e-b-practical-acceptance.md). E2e.C requires separate approval; no merge or release.

@@ -13,3 +13,7 @@ Back up first. Uninstall the standalone card through HACS before upgrade, or rem
 ## Acceptance gates
 
 A: fresh setup, all legacy paths and mixed foreign resources unchanged, repeat setup, shared account lifecycle, stored ownership and URL update, manual changes and unowned entries, missing/invalid ownership, YAML/headless, removal, package digest, full regression CI. B: controlled live upgrade from 0.5.2, fresh registration, legacy preservation including HACS, manual cleanup, reload/restart, card and both editors, removal/reinstall, rollback, logs/browser. C: merge and publish only after separate project lead approval. D: reply and re-request review after publication. No CI or live results claimed yet.
+
+## Candidate results (2026-12-18)
+
+RC01 passed all seven CI workflows and 211/211 executed practical checks, with two destructive scenarios deferred. See [E2e.B acceptance report](e2e-b-practical-acceptance.md) for evidence and limitations. Merge and publication remain gated.
