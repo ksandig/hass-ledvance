@@ -67,3 +67,9 @@
 - E2c.9b.4a: final CI 11/11 on backend 5ca9f6d and frontend 2448643; visual acceptance 7/7 operator-reported before button repositioning. E2c.9b.5a–c approved for 0.5.1, Marketplace preparation only. See [candidate plan](docs/e2c9b5-release-candidate.md). No merge, tag, release or catalog submission authorized.
 
 - E2c.9b.5d: operator-reported R01–R16 passed after R10 cache troubleshooting. E2c.9b.5e documentation finalization approved; final CI and package checks required before separate publication approval. See [candidate report](docs/e2c9b5-release-candidate.md).
+
+## E2e — Dashboard resource ownership
+
+- E2e.A approved 2026-12-18; candidate implementation and tests on fix/e2e-resource-ownership. See [E2e plan](docs/e2e-resource-ownership.md). CI and practical acceptance pending; no merge or release authorized.
+
+- E2e.B: RC01 candidate CI 7/7, operator-reported practical checks 211/211, two destructive scenarios deferred. See [acceptance report](docs/e2e-b-practical-acceptance.md). E2e.C requires separate approval; no merge or release.

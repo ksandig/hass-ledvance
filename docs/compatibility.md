@@ -30,3 +30,5 @@ The integration uses an unofficial mobile HTTPS API. Provider changes can affect
 The 0.5.0 candidate passed manual update, persistence, three-mode regression (including LAN-only offline restart) and code rollback/reinstallation on the reference device, as reported by the project lead. See [E2c.8e practical acceptance](e2c8e-practical-acceptance.md). The read-only live check remains deferred; full backup restore and clean install are unverified. HA 2026.12.0 automated backend compatibility and practical upgrade acceptance passed; see [upgrade report](e2c8e-ha-upgrade.md).
 
 The 0.5.1 candidate retains the 0.5.0 compatibility contract. Practical candidate acceptance R01–R16 passed on the recorded candidate revisions; see [candidate report](e2c9b5-release-candidate.md). Managed post-publication update remains untested.
+
+The 0.5.3 candidate retains the HA 2025.8.0 minimum, scene API v1 and bundled 0.1.1 card. Resource ownership validation is pending; see [E2e](e2e-resource-ownership.md).

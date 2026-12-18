@@ -876,6 +876,8 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
         result: DevicesData = {}
         try:
             groups = self.api.groups()
+        except InvalidAuthentication:
+            raise
         except Exception as exc:
             raise CannotConnect(f"Failed to fetch groups: {exc}") from exc
 
@@ -885,7 +887,7 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                 continue
             try:
                 devices: list[CloudDeviceInfo] = self.api.devices(group_id)
-            except CannotConnect:
+            except (CannotConnect, InvalidAuthentication):
                 raise
             except Exception as exc:  # noqa: BLE001
                 _LOGGER.warning("Failed to fetch devices for group %s: %s", group_id, exc)
@@ -915,6 +917,8 @@ class LedvanceTuyaCoordinator(DataUpdateCoordinator[DevicesData]):
                     if dps is None:
                         try:
                             dps = self.api.get_dps(dev_info.dev_id)
+                        except InvalidAuthentication:
+                            raise
                         except Exception:
                             dps = dev_info.dps
 

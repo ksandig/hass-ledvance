@@ -133,13 +133,15 @@ async def async_send_command(
             )
             return False
 
-    if not allow_cloud:
-        _LOGGER.debug("LAN-only: cloud fallback disabled for %s", device.name)
+    if not allow_cloud or getattr(api, "auth_rejected", False) is True:
+        _LOGGER.debug("Cloud fallback disabled for %s", device.name)
         return False
 
     # Cloud fallback
     try:
         async def send_cloud():
+            if getattr(api, "auth_rejected", False) is True:
+                return False
             return await hass.async_add_executor_job(
                 api.set_dps, device.device_id, device.gateway_id, dps_dict,
             )

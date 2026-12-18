@@ -13,3 +13,7 @@
 Fixed mono signed little-endian 16-bit PCM at 22050 Hz, using existing subprocess ownership and exact reads. The initial adapter intentionally accepts trusted absolute local file paths only and restricts FFmpeg protocols to file/pipe. It is not a public file-access API. EOF preserves the aligned final partial block, nonzero exit raises, consumers own their generator using aclosing. No automatic stream startup, no URL resolver, no device access, no changes to manifest or installation prerequisites. Tests cover local WAV decoding where FFmpeg exists; these tests explicitly skip if absent, so a dedicated mandatory FFmpeg CI job is needed for qualification. Live HTTP(S) support requires authorization and redirect/network policy before activation. HA worker remains fail-closed. Actual FFT and paced streaming remain next steps.
 
 Explicit HA control commands take precedence over music; an intentional replacement state must not be overwritten by later restore. Details of durable restore and conflict arbitration are to be implemented and tested in E3c.2b.
+
+## E3c.2e baseline synchronization (2026-12-18)
+
+Before E3c.3, merge the stable 0.5.3 baseline into the music feature branch only. Local combined regression suite passed (476 tests and 173 subtests); remote CI is the remaining gate. See [baseline synchronization](E3c2e-baseline-sync.md). The published releases and HACS submissions are not changed.
