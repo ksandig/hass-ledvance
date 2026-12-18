@@ -14,6 +14,8 @@ from .const import (CONF_REGION, DOMAIN, PLATFORMS, REGIONS,
                     CONF_CONNECTION_MODE, MODE_HYBRID, CONF_CLOUD_POLL_INTERVAL)
 from .coordinator import LedvanceTuyaCoordinator
 from .frontend import async_register_card, async_remove_card
+from .music_connection import close_entry
+from .music_websocket import register_music
 from .music_lifecycle import async_music_entry_setup, async_music_entry_unload, async_music_startup
 from .scene_services import async_register_scene_services, async_unregister_scene_services
 from .scene_websocket import async_register_scene_websocket
@@ -28,6 +30,7 @@ LedvanceTuyaConfigEntry = ConfigEntry[LedvanceTuyaCoordinator]
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Register the domain WebSocket API once per HA lifetime."""
     async_register_scene_websocket(hass)
+    register_music(hass)
     from .music_testbridge import register
     register(hass)
     return True
@@ -112,6 +115,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry)
 
 async def async_unload_entry(hass: HomeAssistant, entry: LedvanceTuyaConfigEntry) -> bool:
     """Unload a config entry."""
+    await close_entry(hass, entry.entry_id)
     await async_music_entry_unload(hass, entry.entry_id)
     coordinator = hass.data[DOMAIN].get(entry.entry_id)
     if coordinator:

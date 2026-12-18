@@ -161,10 +161,11 @@ class MusicLifecycle:
     async def async_start_device(
         self, entry_id: str, device_id: str, session_id: str,
         adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,
+        *, authorize: Callable[[], None] | None = None,
     ) -> tuple[DeviceLease, Producer]:
         """Complete activation or roll back even when the caller disappears."""
         result, cancelled = await _finish_transaction(
-            self._start_device(entry_id, device_id, session_id, adapter, source, settings)
+            self._start_device(entry_id, device_id, session_id, adapter, source, settings, authorize)
         )
         if cancelled:
             await _finish_transaction(self._stop_device(result[0]))
@@ -201,6 +202,7 @@ class MusicLifecycle:
     async def _start_device(
         self, entry_id: str, device_id: str, session_id: str,
         adapter: RecoveryDevice | FrameAdapter, source: SourceKey, settings: Settings,
+        authorize: Callable[[], None] | None,
     ) -> tuple[DeviceLease, Producer]:
         async with self._device_session_lock:
             runtime = self.get(entry_id)
@@ -209,6 +211,9 @@ class MusicLifecycle:
             if any(lease.device_id == device_id for lease in self._adapters):
                 raise RuntimeError("Device session already prepared")
             await self._admit_source(source)
+            if authorize:
+                authorize()
+            attempted = False
             lease = await self.controller.prepare(device_id, entry_id, session_id, adapter)
             self._adapters[lease] = adapter
             try:
@@ -216,6 +221,10 @@ class MusicLifecycle:
                 runtime.configure_effect(device_id, settings)
 
                 async def activate():
+                    nonlocal attempted
+                    if authorize:
+                        authorize()
+                    attempted = True
                     await adapter.write_dps({"21": "music", "20": True})
                     state = await adapter.read_dps()
                     if state.get("21") != "music" or state.get("20") is not True:
@@ -236,7 +245,13 @@ class MusicLifecycle:
                 await runtime.detach(device_id)
                 record = next((r for r in self.recovery.pending() if r.lease == lease), None)
                 if record is not None and record.disposition == "restore":
-                    await self.controller.restore(device_id, adapter, expected_lease=lease)
+                    if attempted:
+                        await self.controller.restore(device_id, adapter, expected_lease=lease)
+                    else:
+                        # Preparation only read state. Never write a snapshot back
+                        # when authorization was lost before the first command.
+                        await self.recovery.resolve(record, verified=True)
+                        self.ownership.release(lease)
                 self._adapters.pop(lease, None)
                 raise
 

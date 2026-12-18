@@ -25,3 +25,7 @@ E3c.2e passed all six push workflows on 4dc9d4f. The [station library](E3c3-stat
 ## E3c.4 — Package E
 
 All six workflows passed for Package D at ac12742. [Personal music profiles](E3c4-music-profiles.md) add immutable effect templates and independent user storage. Next planned block is E3c.5 authenticated API and backend acceptance.
+
+## E3c.5 — Package F
+
+Package E passed six workflows on be68c32. [Music Studio WebSocket v1](E3c5-music-websocket.md) connects personal stations, profiles and managed light sessions. Local automated acceptance passed, including 32 new cases. Practical verification against the actual installation remains separate.
