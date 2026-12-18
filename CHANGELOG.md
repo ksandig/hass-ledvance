@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.3 — Dashboard resource ownership
+
+- Register the bundled card without rewriting or deleting legacy HACS or manually configured resources.
+- Persist ownership of newly created resources; only update or remove a resource when its recorded ID, URL and module type still match. Existing 0.5.2 resources are not adopted automatically.
+- Document manual standalone removal before upgrade. Bundled card 0.1.1, scene API v1 and minimum HA 2025.8.0 unchanged.
+
 ## 0.5.2 — HACS review corrections
 
 - Remove the Local Key diagnostic sensor and matching obsolete entity registry entries. Historical Recorder states and backups are not automatically purged.

@@ -29,3 +29,7 @@ If a recent update caused the problem, follow the [rollback instructions](instal
 ## Companion card stale build
 
 If native controls work but the card logs an older version, verify the installed frontend file and the actual registered resource URL separately. See the [companion troubleshooting guide](https://github.com/ksandig/lovelace-ledvance-lights/blob/main/docs/troubleshooting.md) and [candidate incident report](e2c9b5-release-candidate.md). Do not recreate the backend entry to resolve a browser cache issue.
+
+## Duplicate companion card resources (0.5.3 and later)
+
+Uninstall the standalone card through HACS, or remove its manually configured module resource in dashboard settings (or YAML). Keep the current bundled module and refresh the browser. The integration does not adopt, update or delete existing unowned resources, including old 0.5.2 entries. If an unowned bundled URL is stale, update it manually to the current URL documented in [resource ownership](e2e-resource-ownership.md). Do not edit storage directly.

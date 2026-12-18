@@ -1,10 +1,10 @@
 # Installation, updates and recovery
 
-This guide covers 0.5.2 and earlier versions; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation remain unverified. Managed HACS installation passed H01–H20 on HA 2026.12.0.
+This guide covers 0.5.3 and earlier versions; see [GitHub Releases](https://github.com/ksandig/hass-ledvance/releases) for availability. Use only a published compatible release for production; development candidates are for controlled testing. The manual 0.5.0 candidate update, data retention and code rollback/reinstallation passed on the reference installation. See [practical acceptance](e2c8e-practical-acceptance.md). Historical upstream-to-independent-repository 0.1.0 migration was performed; direct upstream-to-0.5.0 migration, full backup restore, clean installation remain unverified. Managed HACS installation passed H01–H20 on HA 2026.12.0.
 
 ## Before you start
 
-- Check [compatibility](compatibility.md): HA 2025.8.0 or later for 0.5.0 through 0.5.2, compatible device, LEDVANCE account and internet for initial setup. For LAN control, the HA host must reach the device.
+- Check [compatibility](compatibility.md): HA 2025.8.0 or later for 0.5.0 through 0.5.3, compatible device, LEDVANCE account and internet for initial setup. For LAN control, the HA host must reach the device.
 - Make a Home Assistant backup before installing, updating or migrating. Include configuration, custom components and dashboard/storage data. Keep a recoverable copy outside the HA host and retain its recovery credentials securely. Verify that the backup is complete and accessible.
 - Record HA version, installed integration version/source, operating mode, entity IDs, device/area assignments, existing scene names and relevant automations. Keep a copy of the previous integration directory or exact published release. Do not publish these records if they contain private data.
 - The paths below assume /config is your HA configuration directory; adapt for other installations.
@@ -30,11 +30,11 @@ Stop HA Core using the supported controls for your installation before replacing
 ## Regular update
 
 1. Read the target changelog and check the HA minimum version. Back up and record the baseline described above.
-2. For a HACS-managed installation, select the published update in HACS, download and restart HA. For a manual installation, use the stopped-Core directory replacement procedure.
+2. For 0.5.3 and later, first uninstall any standalone LEDVANCE card through HACS or remove its manually configured module resource. Do not remove the integration entry or dashboard card configuration. For a HACS-managed installation, select the published update in HACS, download and restart HA. For a manual installation, use the stopped-Core directory replacement procedure.
 3. Verify that the existing config entry, devices, entity IDs, areas, automations, mode, user scenes and cached Tuya catalog are still present. Verify ordinary control and a known scene. Review automations and templates comparing the effect attribute as text: canonical effect names change in 0.5.0, even though compatible legacy activation aliases remain accepted. See [scene engine](scene-engine.md). Reload the frontend if dialog labels are stale.
-4. When updating to 0.5.2, verify that exactly one bundled dashboard module is registered and the card works after browser refresh. Only then uninstall the old standalone card from its manager and recheck the resource. Do not delete the integration entry to resolve a failed update.
+4. When updating to 0.5.3 or later, verify a single current bundled module after restart and browser refresh. Remove obsolete registrations using their original manager; the integration does not rewrite or delete them. For the historical 0.5.2 upgrade, verify that exactly one bundled dashboard module is registered and the card works after browser refresh. Only then uninstall the old standalone card from its manager and recheck the resource. Do not delete the integration entry to resolve a failed update.
 
-For YAML-managed resources replace the old URL manually with `/hass_ledvance/lovelace-ledvance-lights.js?v=dea278671cbfabb1` (type `module`). See [bundled card migration](e2d-b-bundled-card.md) for known paths and limitations.
+For YAML-managed resources replace the old URL manually with `/hass_ledvance/lovelace-ledvance-lights.js?v=dea278671cbfabb1` (type `module`). See [resource ownership and migration](e2e-resource-ownership.md) for 0.5.3 and later.
 
 ## Migration from the original buggedcom repository
 
@@ -51,6 +51,7 @@ Install the target compatible version, restart, and check the existing account e
 | custom_components/hass_ledvance/ | Replaceable integration code and bundled OEM catalog |
 | .storage/hass_ledvance.<entry_id>.devices | Cached device metadata, including sensitive local connection data |
 | .storage/hass_ledvance.<entry_id>.scenes | User scenes and cached per-device Tuya catalogs |
+| .storage/hass_ledvance.frontend_resource | Shared ownership record for an integration-created dashboard module (0.5.3+) |
 | .storage/core.config_entries | HA-managed configuration entries, including sensitive account data |
 | HA entity/device registries and dashboard configuration | Entity IDs, assignments and card configuration |
 
@@ -62,7 +63,7 @@ Stop using affected automations if necessary. Restore the previous compatible pu
 
 ## Uninstall
 
-Back up first and decide whether you intend temporary removal or permanent deletion. Remove dependent card instances or automations only if no longer needed. For permanent removal, remove the integration entry in Settings → Devices & services, then remove the HACS download/repository as appropriate, or stop Core and remove the component directory for a manual installation. Restart and verify the integration is gone. Removing an entry may remove entities and associations; retained storage is not a supported reinstall strategy. Do not promise that deleting code erases all account or scene data. For complete data cleanup, use supported HA procedures and review any remaining storage with Core stopped, keeping a backup. Never delete unrelated HA storage. Removing only the frontend card does not uninstall this integration.
+Back up first and decide whether you intend temporary removal or permanent deletion. Remove dependent card instances or automations only if no longer needed. For permanent removal, remove the integration entry in Settings → Devices & services, then remove the HACS download/repository as appropriate, or stop Core and remove the component directory for a manual installation. Restart and verify the integration is gone. Removing an entry may remove entities and associations; retained storage is not a supported reinstall strategy. Do not promise that deleting code erases all account or scene data. For complete data cleanup, use supported HA procedures and review any remaining storage with Core stopped, keeping a backup. Never delete unrelated HA storage. Removing only the frontend card does not uninstall this integration. From 0.5.3 only a proven owned module is automatically removed with the final account; remove other registrations manually if no longer needed.
 
 See [troubleshooting](troubleshooting.md).
 
