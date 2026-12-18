@@ -17,3 +17,7 @@ Explicit HA control commands take precedence over music; an intentional replacem
 ## E3c.2e baseline synchronization (2026-12-18)
 
 Before E3c.3, merge the stable 0.5.3 baseline into the music feature branch only. Local combined regression suite passed (476 tests and 173 subtests); remote CI is the remaining gate. See [baseline synchronization](E3c2e-baseline-sync.md). The published releases and HACS submissions are not changed.
+
+## E3c.3 — Package D (2026-12-18)
+
+E3c.2e passed all six push workflows on 4dc9d4f. The [station library](E3c3-station-library.md) adds internal Radio Browser discovery and persistent personal stations. E3c.4 profiles and E3c.5 authenticated commands remain separate.
