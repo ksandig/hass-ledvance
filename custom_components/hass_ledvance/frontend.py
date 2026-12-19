@@ -17,7 +17,7 @@ from .const import DOMAIN
 _LOGGER = logging.getLogger(__name__)
 CARD_FILE = "lovelace-ledvance-lights.js"
 CARD_PATH = f"/{DOMAIN}/{CARD_FILE}"
-CARD_SHA256 = "dea278671cbfabb1b71bb616f82268ff5b8a80cb4008edc78009536d04b7d3f8"
+CARD_SHA256 = "f3475953a9c3d8ab1a0889ff5df4cdd40011c8ae174af8dfb032fd5e32692c9a"
 CARD_URL = f"{CARD_PATH}?v={CARD_SHA256[:16]}"
 LEGACY_PATHS = frozenset({
     f"/hacsfiles/lovelace-ledvance-lights/{CARD_FILE}",

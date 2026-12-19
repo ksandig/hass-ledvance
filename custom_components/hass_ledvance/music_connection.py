@@ -85,6 +85,13 @@ class Session:
             raise RuntimeError("Unavailable runtime")
         self.adapter = self.coordinator.music_lan_adapter(self.device)
         self.id = uuid4().hex
+        self.trace = uuid4().hex[:8]  # Independent of the connection capability.
+        self.frame_returns = 0
+        self.frame_calls = 0
+        self.features = 0
+        self.started_at = monotonic()
+        self.original = None
+        self.restored = False
         self.subscription = msg["id"]
         self.lock = asyncio.Lock()
         self.lease = self.producer = self.cleanup = self.timer = None
@@ -144,6 +151,8 @@ class Session:
                     self.lifecycle.streams.revoke(source)
                     raise
                 self.check()
+                _LOGGER.debug("Music %s started mode=%s effect=%s output=%s",
+                              self.trace, source.mode, settings.effect, settings.output)
                 self.timer = self.hass.loop.call_later(1, self.monitor)
                 return self.status()
         except BaseException:
@@ -152,7 +161,13 @@ class Session:
 
     # Recovery must still be able to read and write after a disconnect.
     async def read_dps(self):
-        return await self.adapter.read_dps()
+        state = await self.adapter.read_dps()
+        observed = tuple(state.get(str(i)) for i in range(20, 26))
+        if self.original is None:
+            self.original = observed
+        else:
+            self.restored = observed == self.original
+        return state
 
     async def write_dps(self, values):
         await self.adapter.write_dps(values)
@@ -163,7 +178,11 @@ class Session:
 
     async def send_frame(self, frame, *, expires_at):
         self.check()
-        return await self.adapter.send_frame(frame, expires_at=expires_at)
+        self.frame_calls += 1
+        sent = await self.adapter.send_frame(frame, expires_at=expires_at)
+        if sent:
+            self.frame_returns += 1
+        return sent
 
     def monitor(self):
         try:
@@ -189,15 +208,23 @@ class Session:
 
     async def _close(self):
         async with self.lock:
+            pending = True
             try:
                 if self.lease:
                     await self.lifecycle.async_stop_device(self.lease)
-                return not any(r.lease.device_id == self.device for r in self.lifecycle.recovery.pending())
+                pending = any(r.lease.device_id == self.device for r in self.lifecycle.recovery.pending())
+                return not pending
             except Exception:
                 _LOGGER.warning("Music session cleanup incomplete, check recovery")
                 return False
             finally:
                 if self.producer:
+                    _LOGGER.debug(
+                        "Music %s ended duration=%.2fs direct_features=%d frame_calls=%d "
+                        "dp27_nowait_returns=%d snapshot_match=%s recovery_pending=%s",
+                        self.trace, monotonic() - self.started_at, self.features, self.frame_calls,
+                        self.frame_returns, self.restored, pending,
+                    )
                     self.lifecycle.streams.revoke(self.producer.source)
                 self.connection.subscriptions.pop(self.subscription, None)
                 self.sessions.pop(self.key, None)
@@ -218,6 +245,7 @@ class Session:
                 if self.runtime.source_for(self.device) != previous.source:
                     self.disconnect()
                 raise
+            _LOGGER.debug("Music %s switched mode=%s", self.trace, source.mode)
             self.lifecycle.streams.revoke(previous.source)
             self.last = None
             return self.status()
@@ -232,6 +260,7 @@ class Session:
                 self.check()
                 self.runtime.configure_effect(self.device, settings)
                 self.profile = profile_id
+                _LOGGER.debug("Music %s profile effect=%s output=%s", self.trace, settings.effect, settings.output)
 
             await self.lifecycle.controller.execute(self.lease, apply)
             return self.status()
@@ -251,6 +280,7 @@ class Session:
         feature = AudioFeature(msg["sequence"], *values[:4], tuple(msg["bands"]), now)
         accepted = self.runtime.publish(self.producer, feature)
         if accepted:
+            self.features += 1
             self.last = now
         return {"accepted": accepted}
 

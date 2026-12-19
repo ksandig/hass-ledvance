@@ -54,8 +54,8 @@ for filename in ("__init__.py", "config_flow.py", "services.yaml", "brand/icon.p
 assert "MIT License" in (root / "LICENSE").read_text(encoding="utf-8")
 assert "public domain" in (root / "textbook_rsa.py").read_text(encoding="utf-8")
 card = (root / "www/lovelace-ledvance-lights.js").read_bytes()
-assert len(card) == 120451
-assert hashlib.sha256(card).hexdigest() == "dea278671cbfabb1b71bb616f82268ff5b8a80cb4008edc78009536d04b7d3f8"
+assert len(card) == 141671
+assert hashlib.sha256(card).hexdigest() == "f3475953a9c3d8ab1a0889ff5df4cdd40011c8ae174af8dfb032fd5e32692c9a"
 assert b"ledvance-lights-card" in card
 assert b"@license" in card
 assert not list(root.rglob("__pycache__"))

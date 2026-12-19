@@ -1,6 +1,7 @@
 """Authenticated HA WebSocket integration with real engine and virtual light."""
 import asyncio
 import json
+import logging
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -334,3 +335,18 @@ async def test_failed_switch_preserves_direct_session(studio, monkeypatch):
     assert (await client.call("feature", session=start["session"], generation=start["generation"], **FRAME))["accepted"]
     await client.call("stop", session=start["session"])
     assert light.state == light.original
+
+
+async def test_music_debug_summary(studio, caplog):
+    client, light, _, _ = studio
+    caplog.set_level(logging.DEBUG, logger=mc.__name__)
+    start = await client.call("start", **START)
+    await client.call("feature", session=start["session"], generation=start["generation"], **FRAME)
+    await asyncio.wait_for(light.sent.wait(), 2)
+    await client.call("stop", session=start["session"])
+    messages = [r.getMessage() for r in caplog.records if r.name == mc.__name__]
+    begin, end = [m for m in messages if m.startswith("Music ")]
+    assert "started mode=direct" in begin and begin.split()[1] == end.split()[1]
+    assert "direct_features=1 " in end and "dp27_nowait_returns=0 " not in end
+    assert "dp27_nowait_returns=" in end and "snapshot_match=True recovery_pending=False" in end
+    assert all(start[key] not in " ".join(messages) for key in ("session", "generation"))
