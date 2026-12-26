@@ -24,7 +24,8 @@ jobs:
           python --version
           python -m pip --version
           grep -v '^pytest-homeassistant-custom-component' requirements_test.txt > /tmp/requirements-ha-2026-12.txt
-          python -m pip install 'homeassistant==2026.12.0' 'pytest-homeassistant==2026.12.0' -r /tmp/requirements-ha-2026-12.txt
+          # pytest-homeassistant 2026.12.0 patches habluetooth.util.recover_adapter, removed in v10.
+          python -m pip install 'homeassistant==2026.12.0' 'pytest-homeassistant==2026.12.0' 'habluetooth==9.0.0' -r /tmp/requirements-ha-2026-12.txt
           python -m pip check
           python -m pip freeze
           python - <<'PY'
