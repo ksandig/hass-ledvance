@@ -22,13 +22,17 @@ jobs:
           python --version
           python -m pip --version
           grep -v '^pytest-homeassistant-custom-component' requirements_test.txt > /tmp/requirements-ha-2026-12.txt
-          python -m pip install 'homeassistant==2026.12.0' 'pytest-homeassistant==2026.12.0' -r /tmp/requirements-ha-2026-12.txt
+          # Pin the Bluetooth test dependency to the version verified with HA 2026.12.0.
+          # pytest-homeassistant 2026.12.0 mocks habluetooth.util.recover_adapter,
+          # which is absent in habluetooth 10.0.1. This pin is CI-only.
+          python -m pip install 'homeassistant==2026.12.0' 'pytest-homeassistant==2026.12.0' 'habluetooth==9.0.0' -r /tmp/requirements-ha-2026-12.txt
           python -m pip check
           python -m pip freeze
           python - <<'PY'
           from importlib.metadata import version, PackageNotFoundError
           assert version("homeassistant") == "2026.12.0"
           assert version("pytest-homeassistant") == "2026.12.0"
+          assert version("habluetooth") == "9.0.0"
           try:
               version("pytest-homeassistant-custom-component")
           except PackageNotFoundError:
