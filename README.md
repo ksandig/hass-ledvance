@@ -2,6 +2,7 @@
 
 <!-- ha-marketplace:exclude-start -->
 
+[![HACS Default](https://img.shields.io/badge/HACS-Default-41BDF5.svg)](https://github.com/hacs/default/pull/15608)
 [![HACS Validation](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hacs.yaml)
 [![Hassfest](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/hassfest.yaml)
 [![Tests](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml/badge.svg?branch=main)](https://github.com/ksandig/hass-ledvance/actions/workflows/tests.yaml)
@@ -42,17 +43,16 @@ See [compatibility and limitations](docs/compatibility.md).
 
 ## Installation
 
-Use the Home Assistant Marketplace or HACS (custom repository until catalog admission). Back up your HA configuration before migration or updates. See the [installation and migration guide](docs/installation.md).
+**Available in the HACS default catalog.** Search for **HASS Ledvance** in HACS; no custom repository is required. If you use the Home Assistant Marketplace, look for the integration there. Back up your HA configuration before migration or updates. See the [installation and migration guide](docs/installation.md).
 
 <!-- ha-marketplace:exclude-start -->
 
 For published releases:
 
-1. In HACS, open Custom repositories.
-2. Add `https://github.com/ksandig/hass-ledvance` as an **Integration**.
-3. Install the desired published release and restart Home Assistant.
-4. Open Settings → Devices & services → Add integration → **Ledvance / Tuya**.
-5. Enter your LEDVANCE account credentials and region.
+1. Open HACS and search for **HASS Ledvance** (category: Integration), or use the My Home Assistant button above.
+2. Install the latest compatible stable release and restart Home Assistant.
+3. Open Settings → Devices & services → Add integration → **Ledvance / Tuya**.
+4. Enter your LEDVANCE account credentials and region.
 
 For manual installation, copy the selected release's `custom_components/hass_ledvance` directory into the HA configuration directory's `custom_components` folder, then restart.
 
