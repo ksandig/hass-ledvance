@@ -11,8 +11,8 @@ This guide covers 0.5.3 and earlier versions; see [GitHub Releases](https://gith
 
 ## New installation through HACS (published releases)
 
-1. Open HACS → menu → Custom repositories. Add https://github.com/ksandig/hass-ledvance as Integration.
-2. Select HASS Ledvance and download the desired published compatible version. Restart HA.
+1. Open HACS and search for **HASS Ledvance** (category: Integration). No custom repository is required.
+2. Download the latest compatible stable release and restart HA.
 3. Go to Settings → Devices & services → Add integration → Ledvance / Tuya. Enter your LEDVANCE account email, password and region.
 4. Confirm devices and entity states. Hybrid is the default. Test a known safe light command and confirm the physical response before enabling automations.
 5. Configure the operating mode according to [configuration](configuration.md). Initialize the cache before selecting LAN-only.
@@ -69,7 +69,7 @@ See [troubleshooting](troubleshooting.md).
 
 ## Marketplace and My Home Assistant
 
-[Open in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration). Until central catalog admission, add the repository as a custom repository. Catalog admission is not yet confirmed. Existing installations must retain their configuration entries. See [publication acceptance](e2c8f-publication-acceptance.md).
+[Open in Home Assistant](https://my.home-assistant.io/redirect/hacs_repository/?owner=ksandig&repository=hass-ledvance&category=integration). The integration is included in the [HACS default catalog](https://github.com/hacs/default/pull/15608). Search for **HASS Ledvance** in HACS, or look for it in the Home Assistant Marketplace if you use that catalog. Existing installations must retain their configuration entries.
 
 Version 0.5.2 addresses the HACS review; see [practical acceptance](e2d-c-practical-acceptance.md). Candidate installation and post-publication managed update remain distinct checks.
 
